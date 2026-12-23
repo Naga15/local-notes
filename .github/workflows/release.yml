@@ -1,0 +1,89 @@
+# Builds every download from this repository's code on GitHub's own machines, then publishes them
+# on the Releases page with SHA-256 checksums and (for a public repository) a signed build record.
+# Runs when a version tag such as v1.0.0 is pushed; "Run workflow" builds without publishing.
+name: Build downloads
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build Local-Notes.exe
+        run: powershell -ExecutionPolicy Bypass -File windows/build-exe.ps1
+      - name: Check the program writes the app page (dry run)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Local-Notes.exe -ArgumentList "--dry-run=$env:RUNNER_TEMP\out.txt" -Wait -PassThru
+          $page = Get-Content "$env:RUNNER_TEMP\out.txt"
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path $page -Pattern 'Welcome to Local Notes' -Quiet)) { throw "dry run failed: $page" }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/Local-Notes.exe\ndist/Local-Notes.html" }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Local Notes.app
+        run: |
+          python3 build.py
+          LOCAL_NOTES_APP_DIR="$PWD/out" bash mac/install-mac.sh
+          ditto -c -k --keepParent "out/Local Notes.app" dist/Local-Notes-mac.zip
+      - name: Check the app's launcher writes the page (dry run)
+        run: grep -q 'Welcome to Local Notes' "$(LOCAL_NOTES_DRY_RUN=1 bash "out/Local Notes.app/Contents/Resources/open-notes.sh")"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/Local-Notes-mac.zip }
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .deb and the tar.gz
+        run: |
+          python3 build.py
+          VER="${GITHUB_REF_NAME#v}"; [[ "$VER" =~ ^[0-9] ]] || VER=0.0.0
+          deb=$(bash linux/build-deb.sh "$VER")
+          mv "$deb" dist/Local-Notes-linux.deb
+          mkdir -p pkg/local-notes/linux
+          cp dist/Local-Notes.html mac/icon.png LICENSE README.md pkg/local-notes/
+          cp linux/*.sh pkg/local-notes/linux/
+          tar -C pkg -czf dist/Local-Notes-linux.tar.gz local-notes
+      - name: Check the package installs and opens (dry run)
+        run: |
+          sudo apt-get install -y -qq desktop-file-utils >/dev/null
+          sudo apt-get install -y -qq ./dist/Local-Notes-linux.deb
+          desktop-file-validate /usr/share/applications/local-notes.desktop
+          grep -q 'Welcome to Local Notes' "$(LOCAL_NOTES_DRY_RUN=1 local-notes)"
+          sudo apt-get remove -y -qq local-notes
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "dist/Local-Notes-linux.deb\ndist/Local-Notes-linux.tar.gz" }
+
+  release:
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the release
+      id-token: write        # sign the build record
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Checksums
+        run: cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v2
+        if: ${{ !github.event.repository.private }}   # signed build records need a public repository on this plan
+        with: { subject-path: 'files/*' }
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" files/* --title "Local Notes $GITHUB_REF_NAME" --notes-file .github/release-notes.md

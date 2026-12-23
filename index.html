@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Privacy lock: this page cannot connect to the internet. No script, picture, font or request can
+     load from anywhere else, so notes cannot be sent anywhere even by mistake. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Local Notes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f59e0b'/%3E%3Crect x='14' y='11' width='36' height='42' rx='5' fill='%23fff'/%3E%3Cpath d='M21 24l4 4 7-8' stroke='%232563eb' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 38h22M21 45h15' stroke='%239ca3af' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #eceef1; --panel: #ffffff; --line: #e7e9ee; --line-strong: #d1d5db; --ink: #1f2328; --muted: #6b7280;
+    --accent: #2563eb; --accent-soft: #e8f0fe; --active-ink: #1a56db; --danger: #dc2626; --ok: #16a34a; --warn: #d97706;
+    --hover: #f3f4f6; --field: #ffffff; --card: #f7f8fa; --sel: #eaf1fe;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --pop: 0 10px 30px rgba(16,24,40,.18);
+    --edfs: 15px;
+    color-scheme: light;
+  }
+  body.dark {
+    --bg: #0f1216; --panel: #1b1f24; --line: #2b3138; --line-strong: #39414a; --ink: #e7eaee; --muted: #9aa3ad;
+    --accent: #3b82f6; --accent-soft: #1e3a5f; --active-ink: #8cc0ff; --danger: #f87171; --ok: #34d399; --warn: #fbbf24;
+    --hover: #262c33; --field: #20262c; --card: #161a1f; --sel: #1f3350;
+    --shadow: 0 1px 2px rgba(0,0,0,.3); --pop: 0 10px 30px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.45 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+  [hidden] { display: none !important; }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: var(--field); border: 1px solid var(--line-strong); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.07); background: var(--accent); }
+  button.danger { color: var(--danger); }
+  button.link { border: 0; background: none; color: var(--accent); padding: 4px 2px; }
+  select, input[type=date], input[type=text], input[type=search] {
+    background: var(--field); border: 1px solid var(--line-strong); border-radius: 7px; height: 34px; padding: 0 9px; }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #app { display: grid; grid-template-columns: 236px 310px minmax(0, 1fr); height: 100%; }
+  #app.todos { grid-template-columns: 236px minmax(0, 1fr); }
+  #app.todos #listPane, #app.todos #ed { display: none; }
+  #app:not(.todos) #tv { display: none; }
+
+  /* ---- sidebar ---- */
+  #side { background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; padding: 15px 16px 12px; }
+  .brand .logo { width: 26px; height: 26px; border-radius: 7px; background: #f59e0b; display: grid; place-items: center; }
+  .brand .logo svg { width: 17px; height: 17px; stroke: #fff; stroke-width: 2.4; }
+  #newBtn { margin: 0 12px 10px; height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: var(--shadow); }
+  .search { margin: 0 12px 10px; position: relative; }
+  .search svg { position: absolute; left: 9px; top: 8px; color: var(--muted); }
+  #q { width: 100%; padding-left: 33px; border-radius: 8px; }
+  #nav { flex: 1; overflow: auto; padding: 2px 8px 10px; }
+  .nv { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: none;
+        font-size: 13.5px; text-align: left; color: var(--ink); }
+  .nv:hover { background: var(--hover); }
+  .nv.on { background: var(--accent-soft); color: var(--active-ink); font-weight: 600; }
+  .nv .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nv .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .nv .n.hot { background: var(--danger); color: #fff; border-radius: 9px; padding: 0 7px; font-weight: 600; }
+  .nv.tagv { height: 30px; font-size: 13px; }
+  .nv.tagv .hash { color: var(--muted); width: 18px; text-align: center; font-weight: 600; }
+  .navh { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 16px 10px 4px; font-weight: 600; }
+  #tagList .none { color: var(--muted); font-size: 12.5px; padding: 2px 10px 4px; }
+  #storeBox { border-top: 1px solid var(--line); padding: 9px 10px 10px 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  #storeBox .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+  #storeBox.folder .dot { background: #22c55e; }
+  #storeLbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .ib { width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; border: 1px solid transparent; background: none; border-radius: 7px; color: var(--ink); }
+  .ib:hover { background: var(--hover); }
+  .ib.on { background: var(--accent-soft); color: var(--active-ink); }
+
+  /* ---- note list ---- */
+  #listPane { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .lh { display: flex; align-items: center; gap: 8px; padding: 11px 12px 11px 16px; border-bottom: 1px solid var(--line); min-height: 56px; }
+  #listTitle { flex: 1; font-weight: 700; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sortSel { height: 30px; font-size: 12.5px; }
+  #trashTools { padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  #list { flex: 1; overflow: auto; outline: none; }
+  .item { padding: 11px 16px 10px; border-bottom: 1px solid var(--line); cursor: pointer; position: relative; }
+  .item:hover { background: var(--hover); }
+  .item.on { background: var(--sel); }
+  .item.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .item .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+  .item .t span { overflow: hidden; text-overflow: ellipsis; }
+  .item .t svg { width: 13px; height: 13px; color: var(--warn); flex: none; }
+  .item .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 1.4em; overflow-wrap: anywhere; }
+  .item .m { display: flex; gap: 9px; font-size: 11.5px; color: var(--muted); margin-top: 5px; align-items: center; white-space: nowrap; overflow: hidden; }
+  .item .m .pr { display: inline-flex; align-items: center; gap: 3px; }
+  .item .m .pr svg { width: 12px; height: 12px; }
+  .item .m .tg { color: var(--active-ink); }
+  .item mark, .s mark { background: #fde68a; color: inherit; border-radius: 2px; }
+  body.dark .item mark { background: #7c5e10; }
+  .empty { color: var(--muted); padding: 28px 20px; text-align: center; font-size: 13px; }
+
+  /* ---- editor ---- */
+  #ed { background: var(--panel); display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+  #edMain { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .edbar { display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); min-height: 56px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; height: 32px; flex: none; }
+  .seg button { border: 0; border-radius: 0; height: 100%; padding: 0 11px; font-size: 12.5px; background: var(--field); }
+  .seg button + button { border-left: 1px solid var(--line-strong); }
+  .seg button.on { background: var(--accent-soft); color: var(--active-ink); font-weight: 600; }
+  .vsep { width: 1px; height: 22px; background: var(--line); margin: 0 5px; }
+  #fmt { display: flex; align-items: center; gap: 1px; flex-wrap: wrap; }
+  #fmt .ib { width: 30px; height: 30px; font-weight: 700; font-size: 14px; }
+  #fmt .ib.it { font-style: italic; font-family: Georgia, serif; }
+  #fmt .ib.st { text-decoration: line-through; }
+  .spacer { flex: 1; }
+  #saveState { font-size: 12px; color: var(--muted); margin-right: 6px; white-space: nowrap; }
+  #saveState.bad { color: var(--danger); font-weight: 600; }
+  #trashBar { display: flex; align-items: center; gap: 10px; padding: 9px 16px; background: #fef3c7; color: #78350f; font-size: 13px; border-bottom: 1px solid var(--line); }
+  body.dark #trashBar { background: #3a2e10; color: #fde68a; }
+  #trashBar span { flex: 1; }
+  #edBody { flex: 1; display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  #edBody.m-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #edBody.m-edit #view, #edBody.m-read #src { display: none; }
+  #src { resize: none; border: 0; outline: 0; width: 100%; height: 100%; display: block; background: var(--panel); color: var(--ink);
+         font-family: inherit; font-size: var(--edfs); line-height: 1.7; tab-size: 4; padding: 28px max(30px, calc((100% - 780px) / 2)) 40vh; }
+  body.mono #src { font-family: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace; font-size: calc(var(--edfs) - 1px); }
+  #view { overflow: auto; padding: 28px max(30px, calc((100% - 780px) / 2)) 30vh; font-size: var(--edfs); line-height: 1.65; overflow-wrap: break-word; }
+  #edBody.m-split #src, #edBody.m-split #view { padding-left: 26px; padding-right: 26px; }
+  #edBody.m-split #view { border-left: 1px solid var(--line); background: var(--card); }
+  #edFoot { display: flex; gap: 14px; font-size: 12px; color: var(--muted); padding: 7px 16px; border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+  #noNote { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 30px; }
+  #noNote .big { font-size: 15px; color: var(--ink); font-weight: 600; margin-bottom: 6px; }
+  #noNote button { margin-top: 14px; }
+
+  /* ---- rendered notes ---- */
+  .md > :first-child { margin-top: 0; }
+  .md h1 { font-size: 1.65em; line-height: 1.25; margin: .2em 0 .55em; }
+  .md h2 { font-size: 1.32em; line-height: 1.3; margin: 1.1em 0 .45em; }
+  .md h3 { font-size: 1.12em; margin: 1em 0 .4em; }
+  .md h4, .md h5, .md h6 { font-size: 1em; margin: 1em 0 .35em; }
+  .md p { margin: 0 0 .8em; }
+  .md ul, .md ol { margin: 0 0 .8em; padding-left: 1.6em; }
+  .md li { margin: .12em 0; }
+  .md li > ul, .md li > ol { margin: .1em 0 .2em; }
+  .md li.task { list-style: none; position: relative; }
+  .md li.task > input { position: absolute; left: -1.45em; top: .32em; width: 1em; height: 1em; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .md li.task.done > span { color: var(--muted); text-decoration: line-through; }
+  .md blockquote { margin: 0 0 .8em; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+  .md pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 13px; overflow: auto; font: 13px/1.5 Consolas, "Cascadia Mono", ui-monospace, monospace; margin: 0 0 .9em; }
+  .md code { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: .88em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .md pre code { border: 0; padding: 0; background: none; font-size: inherit; }
+  .md table { border-collapse: collapse; margin: 0 0 .9em; display: block; overflow-x: auto; }
+  .md th, .md td { border: 1px solid var(--line-strong); padding: 5px 11px; }
+  .md th { background: var(--card); }
+  .md hr { border: 0; border-top: 1px solid var(--line-strong); margin: 1.3em 0; }
+  .md img { max-width: 100%; border-radius: 6px; vertical-align: middle; }
+  .md a { color: var(--accent); }
+  .md mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 2px; }
+  body.dark .md mark { background: #7c5e10; }
+  a.tag { background: var(--accent-soft); color: var(--active-ink) !important; border-radius: 10px; padding: 0 7px; text-decoration: none; font-size: .9em; }
+  a.wiki { text-decoration: none; border-bottom: 1px dashed currentColor; }
+  a.wiki.missing { color: var(--muted) !important; }
+  .chip { display: inline-block; font-size: .8em; line-height: 1.6; padding: 0 7px; border-radius: 10px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; vertical-align: 1px; font-weight: 500; }
+  .chip.over { color: var(--danger); border-color: currentColor; }
+  .chip.today { color: var(--ok); border-color: currentColor; }
+
+  /* ---- to-dos page ---- */
+  #tv { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  #tv .lh { padding-left: 28px; }
+  #tvScroll { flex: 1; overflow: auto; }
+  .tvin { max-width: 860px; margin: 0 auto; padding: 20px 28px 80px; }
+  #taskForm { display: flex; gap: 8px; align-items: center; }
+  #taskIn { flex: 1; min-width: 0; height: 40px; font-size: 14.5px; border-radius: 9px; padding: 0 12px; }
+  #taskDue { height: 40px; }
+  #taskNote { height: 40px; max-width: 190px; }
+  #taskForm button { height: 40px; }
+  #taskHint { min-height: 26px; padding: 6px 2px 0; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #taskHint .chip { font-size: 12px; }
+  #taskHint button.link { font-size: 12px; }
+  h3.g { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 0 2px; display: flex; gap: 8px; }
+  h3.g.over { color: var(--danger); }
+  h3.g.today { color: var(--ok); }
+  .trow { display: flex; align-items: flex-start; gap: 11px; padding: 9px 6px; border-bottom: 1px solid var(--line); border-radius: 4px; }
+  .trow:hover { background: var(--hover); }
+  .trow > input { margin: 3px 0 0; width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; flex: none; }
+  .trow .tt { flex: 1; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+  .trow.done .tt { color: var(--muted); text-decoration: line-through; }
+  .trow .src { font-size: 12px; color: var(--muted); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; padding-top: 2px; }
+  .trow .src:hover { color: var(--accent); text-decoration: underline; }
+  .trow .chip { margin-top: 2px; }
+  .tvhelp { color: var(--muted); font-size: 12.5px; margin-top: 26px; line-height: 1.6; }
+  .tvhelp code { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+
+  /* ---- menus, dialogs, overlays ---- */
+  .menu { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 9px; box-shadow: var(--pop); padding: 5px; min-width: 220px; }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 13.5px; }
+  .menu button:hover { background: var(--hover); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+  dialog { border: 1px solid var(--line-strong); border-radius: 12px; padding: 0; background: var(--panel); color: var(--ink); box-shadow: var(--pop); max-width: min(600px, calc(100vw - 40px)); }
+  dialog::backdrop { background: rgba(15, 18, 22, .45); }
+  dialog form { padding: 20px 24px 18px; }
+  dialog h2 { margin: 0 0 14px; font-size: 18px; }
+  dialog h3 { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  dialog p { margin: 0 0 10px; }
+  dialog .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  dialog .note { font-size: 12.5px; color: var(--muted); }
+  dialog .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  dialog .foot .ver { flex: 1; font-size: 12px; color: var(--muted); }
+  .where { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  .where b { font-weight: 600; }
+  #setDlg { width: 560px; }
+  #setDlg label { display: inline-flex; gap: 7px; align-items: center; }
+  #setDlg label input { accent-color: var(--accent); }
+  #reconnect { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; place-items: center; padding: 20px; }
+  #reconnect .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--pop); padding: 28px 30px; max-width: 470px; text-align: center; }
+  #reconnect h2 { margin: 6px 0 10px; }
+  #reconnect p { color: var(--muted); margin: 0 0 18px; }
+  #reconnect .card > button { display: block; width: 100%; margin-top: 8px; height: 40px; }
+  #reconnect .card > button.link { height: auto; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; background: #1f2328; color: #fff; border-radius: 9px;
+           padding: 10px 14px; font-size: 13.5px; box-shadow: var(--pop); display: flex; gap: 14px; align-items: center; max-width: calc(100vw - 40px); }
+  body.dark #toast { background: #e7eaee; color: #111; }
+  #toast button { background: none; border: 0; color: #93c5fd; font-weight: 600; padding: 2px 4px; }
+  body.dark #toast button { color: #1d4ed8; }
+  #dropHint { position: fixed; inset: 10px; z-index: 45; border: 3px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent);
+              display: grid; place-items: center; font-size: 18px; font-weight: 600; color: var(--active-ink); pointer-events: none; }
+  #printArea { display: none; }
+  #selftest { position: fixed; z-index: 100; inset: 0 0 auto 0; max-height: 50vh; overflow: auto; white-space: pre-wrap; font: 12px Consolas, monospace; padding: 8px 12px; margin: 0; background: #fffbe6; color: #111; }
+
+  @media (max-width: 1000px) { #app { grid-template-columns: 200px 260px minmax(0, 1fr); } #app.todos { grid-template-columns: 200px minmax(0, 1fr); } }
+  @media print {
+    body { overflow: visible; background: #fff; color: #000; }
+    #app, dialog, #toast, #reconnect, #selftest { display: none !important; }
+    #printArea { display: block; font-size: 12pt; line-height: 1.55; }
+    #printArea a { color: #000; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14 3.5v4.5h4.5M9.5 13h6M9.5 16.5h4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.3l2.8 2.8 5.4-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6l-.8 6 3.8 4H6l3.8-4z"/><path d="M12 13.5v7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3a2 2 0 110-4h.1a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.6 1.6 0 001.8.3H9a1.6 1.6 0 001-1.5V3a2 2 0 114 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9a1.6 1.6 0 001.5 1H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 014.5 5H9l2 2.2h8.5A1.5 1.5 0 0121 8.7v8.8a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z"/></symbol>
+  <symbol id="i-ul" viewBox="0 0 24 24"><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><circle cx="5" cy="6.5" r=".9"/><circle cx="5" cy="12" r=".9"/><circle cx="5" cy="17.5" r=".9"/></symbol>
+  <symbol id="i-ol" viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10M4 5l1.4-.8V9M3.8 14.3c.4-.8 2.4-.9 2.4.4 0 1-2.4 1.8-2.4 3.3h2.6"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M5 18c2-1 3-3 3-5.5V7H4v5.5h4M14 18c2-1 3-3 3-5.5V7h-4v5.5h4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7l-5 5 5 5M15.5 7l5 5-5 5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-9 8.5"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M3.5 15h17M10 4.5v15"/></symbol>
+  <symbol id="i-hr" viewBox="0 0 24 24"><path d="M3.5 12h17"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17H4.5V9.5h15V17H17M7 14h10v6.5H7z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 00-1.5-1.5H5A1.5 1.5 0 003.5 5v9A1.5 1.5 0 005 15.5h3.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16M5 11.5h9.5a5 5 0 010 10H11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand"><span class="logo"><svg class="i"><use href="#i-check"/></svg></span>Local Notes</div>
+    <button id="newBtn" class="primary" title="New note (Alt+N)"><svg class="i"><use href="#i-plus"/></svg>New note</button>
+    <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search  (Ctrl+K)" autocomplete="off" spellcheck="false"></div>
+    <nav id="nav">
+      <button class="nv" data-view="all"><svg class="i"><use href="#i-note"/></svg><span class="lbl">All notes</span><span class="n" id="cAll"></span></button>
+      <button class="nv" data-view="todos" title="To-dos (Alt+T)"><svg class="i"><use href="#i-todo"/></svg><span class="lbl">To-dos</span><span class="n" id="cTodo"></span></button>
+      <button class="nv" data-act="today" title="Open or start today's note"><svg class="i"><use href="#i-cal"/></svg><span class="lbl">Today's note</span></button>
+      <button class="nv" data-view="pinned"><svg class="i"><use href="#i-pin"/></svg><span class="lbl">Pinned</span><span class="n" id="cPin"></span></button>
+      <div class="navh">Tags</div>
+      <div id="tagList"></div>
+      <div class="navh"></div>
+      <button class="nv" data-view="trash"><svg class="i"><use href="#i-trash"/></svg><span class="lbl">Trash</span><span class="n" id="cTrash"></span></button>
+    </nav>
+    <div id="storeBox"><span class="dot"></span><span id="storeLbl" title="Where your notes are kept"></span>
+      <button class="ib" id="themeBtn" title="Dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="ib" id="setBtn" title="Settings, backup and import"><svg class="i"><use href="#i-gear"/></svg></button></div>
+  </aside>
+
+  <section id="listPane">
+    <div class="lh"><span id="listTitle">All notes</span>
+      <select id="sortSel" title="Sort notes"><option value="updated">Last edited</option><option value="created">Date created</option><option value="title">Title</option></select></div>
+    <div id="trashTools" hidden><span>Notes in the trash are deleted after 30 days.</span><span class="spacer"></span><button class="link danger" id="emptyTrash">Empty trash</button></div>
+    <div id="list" tabindex="0"></div>
+  </section>
+
+  <main id="ed">
+    <div id="edMain" hidden>
+      <div class="edbar">
+        <div class="seg" id="modeSeg" title="Ctrl+E switches between them"><button data-mode="edit">Write</button><button data-mode="split">Both</button><button data-mode="read">Read</button></div>
+        <span class="vsep"></span>
+        <div id="fmt">
+          <button class="ib" data-f="h" title="Heading">H</button>
+          <button class="ib" data-f="b" title="Bold (Ctrl+B)">B</button>
+          <button class="ib it" data-f="i" title="Italic (Ctrl+I)">I</button>
+          <button class="ib st" data-f="s" title="Strikethrough">S</button>
+          <button class="ib" data-f="task" title="To-do box (Ctrl+Enter)"><svg class="i"><use href="#i-todo"/></svg></button>
+          <button class="ib" data-f="ul" title="Bulleted list"><svg class="i"><use href="#i-ul"/></svg></button>
+          <button class="ib" data-f="ol" title="Numbered list"><svg class="i"><use href="#i-ol"/></svg></button>
+          <button class="ib" data-f="quote" title="Quote"><svg class="i"><use href="#i-quote"/></svg></button>
+          <button class="ib" data-f="code" title="Code"><svg class="i"><use href="#i-code"/></svg></button>
+          <button class="ib" data-f="link" title="Link"><svg class="i"><use href="#i-link"/></svg></button>
+          <button class="ib" data-f="pic" title="Add a picture or file"><svg class="i"><use href="#i-image"/></svg></button>
+          <button class="ib" data-f="table" title="Table"><svg class="i"><use href="#i-table"/></svg></button>
+          <button class="ib" data-f="hr" title="Divider line"><svg class="i"><use href="#i-hr"/></svg></button>
+          <button class="ib" data-f="date" title="Insert today's date"><svg class="i"><use href="#i-cal"/></svg></button>
+        </div>
+        <span class="spacer"></span>
+        <span id="saveState"></span>
+        <button class="ib" id="pinBtn" title="Pin to the top"><svg class="i"><use href="#i-pin"/></svg></button>
+        <button class="ib" id="moreBtn" title="More"><svg class="i"><use href="#i-more"/></svg></button>
+      </div>
+      <div id="trashBar" hidden><span>This note is in the trash.</span><button id="restoreBtn">Restore</button><button id="purgeBtn" class="danger">Delete forever</button></div>
+      <div id="edBody" class="m-edit">
+        <textarea id="src" spellcheck="true" placeholder="Title on the first line, then anything you like.&#10;&#10;- [ ] A to-do&#10;#tag, [[Another note]], **bold**"></textarea>
+        <article id="view" class="md"></article>
+      </div>
+      <div id="edFoot"><span id="wc"></span><span id="dates"></span></div>
+    </div>
+    <div id="noNote"><div><div class="big" id="noNoteBig">No note open</div><div id="noNoteSub">Pick a note on the left, or start a new one.</div><button class="primary" id="noNoteNew">New note</button></div></div>
+    <div class="menu" id="moreMenu" hidden>
+      <button data-m="md"><svg class="i"><use href="#i-down"/></svg>Download as Markdown (.md)</button>
+      <button data-m="print"><svg class="i"><use href="#i-print"/></svg>Print or save as PDF</button>
+      <button data-m="dup"><svg class="i"><use href="#i-copy"/></svg>Make a copy</button>
+      <hr>
+      <button data-m="trash" class="danger"><svg class="i"><use href="#i-trash"/></svg>Move to trash</button>
+    </div>
+  </main>
+
+  <main id="tv">
+    <div class="lh"><span id="tvTitle" style="flex:1;font-weight:700;font-size:15px">To-dos</span>
+      <div class="seg" id="taskFilter"><button data-tf="open" class="on">To do</button><button data-tf="done">Done</button></div></div>
+    <div id="tvScroll"><div class="tvin">
+      <form id="taskForm" autocomplete="off">
+        <input id="taskIn" type="text" placeholder="Add a to-do, e.g. Pay rent tomorrow every month" spellcheck="true">
+        <input id="taskDue" type="date" title="Due date (optional)">
+        <select id="taskNote" title="Which note it goes in"></select>
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <div id="taskHint"></div>
+      <div id="taskList"></div>
+      <div class="tvhelp">To-dos live inside your notes: any line like <code>- [ ] Call the bank</code> in any note shows up here.
+        Add <code>due:2027-01-31</code> for a due date, and <code>every:day</code>, <code>every:weekday</code>, <code>every:week</code>, <code>every:month</code> or <code>every:year</code> to repeat.
+        When you tick a repeating to-do it moves to its next date.</div>
+    </div></div>
+  </main>
+</div>
+
+<div id="reconnect" hidden><div class="card">
+  <svg class="i" style="width:40px;height:40px;color:var(--accent)"><use href="#i-folder"/></svg>
+  <h2>Open your notes</h2>
+  <p id="rcText">Your notes are in the folder <b id="rcName"></b>. Your browser asks for your OK each time Local Notes starts.</p>
+  <button class="primary" id="rcOpen">Open the notes folder</button>
+  <button id="rcPick">Choose another folder…</button>
+  <button class="link" id="rcBrowser">Keep notes in this browser instead</button>
+</div></div>
+
+<dialog id="setDlg"><form method="dialog">
+  <h2>Settings</h2>
+  <h3>Where your notes are kept</h3>
+  <div class="where"><svg class="i"><use href="#i-folder"/></svg><div id="stWhere"></div></div>
+  <p class="note" id="stHelp" style="margin-top:8px"></p>
+  <div class="row"><button type="button" id="stFolder">Use a folder…</button><button type="button" id="stBrowser">Keep in this browser instead</button></div>
+  <h3>Backup and import</h3>
+  <p class="note">A backup is one .zip file with every note and picture. Import takes .md or .txt files, a backup .zip,
+    a Notion or Obsidian export (.zip), or an Evernote export (.enex). You can also drop files onto the window.</p>
+  <div class="row"><button type="button" id="stBackup"><svg class="i" style="vertical-align:-4px"><use href="#i-down"/></svg> Download backup</button>
+    <button type="button" id="stImport"><svg class="i" style="vertical-align:-4px"><use href="#i-up"/></svg> Import…</button></div>
+  <h3>Look</h3>
+  <div class="row">Theme <div class="seg" id="stTheme"><button type="button" data-v="system">System</button><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button></div></div>
+  <div class="row">Text size <div class="seg" id="stSize"><button type="button" data-v="14">Small</button><button type="button" data-v="15">Medium</button><button type="button" data-v="17">Large</button><button type="button" data-v="19">Larger</button></div></div>
+  <div class="row"><label><input type="checkbox" id="stSpell"> Check spelling</label><label style="margin-left:14px"><input type="checkbox" id="stMono"> Typewriter font while writing</label></div>
+  <h3>Privacy</h3>
+  <p class="note">Your notes never leave this computer. This page blocks every internet connection, and there are no accounts, no tracking and no ads.</p>
+  <div class="foot"><span class="ver" id="stVer"></span><button value="close" class="primary">Done</button></div>
+</form></dialog>
+
+<dialog id="askDlg"><form method="dialog">
+  <h2 id="askTitle"></h2><p id="askText"></p>
+  <div class="foot"><button value="no" id="askNo">Cancel</button><button value="yes" class="primary" id="askYes">OK</button></div>
+</form></dialog>
+
+<div id="toast" hidden></div>
+<div id="dropHint" hidden>Drop to add</div>
+<div id="printArea" class="md"></div>
+<input type="file" id="importIn" multiple accept=".md,.markdown,.txt,.zip,.enex,text/markdown,text/plain,application/zip" hidden>
+<input type="file" id="attachIn" multiple hidden>
+
+<script>
+'use strict';
+const VERSION = '1.0.0';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const SELFTEST = new URLSearchParams(location.search).has('selftest');
+const DB_NAME = SELFTEST ? 'local-notes-selftest' : 'local-notes';
+const PREF = SELFTEST ? 'localNotesTest.' : 'localNotes.';
+const HAS_FOLDERS = typeof window.showDirectoryPicker === 'function';
+const pref = {
+  get(k, d) { try { const v = localStorage.getItem(PREF + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(PREF + k, JSON.stringify(v)); } catch {} },
+};
+const src = $('#src'), view = $('#view'), q = $('#q');
+
+/* ---------- small helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const addMonths = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); x.setDate(Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hashStr = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+const numbered = (name, i) => name.replace(/(\.[^./]*)?$/, m => ' ' + i + m);
+const mdPath = p => p.split('/').map(encodeURIComponent).join('/');
+const fromMdPath = p => { p = p.replace(/^\.\//, ''); try { return p.split('/').map(decodeURIComponent).join('/'); } catch { return p; } };
+function fileBase(t) {
+  const s = String(t).replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^\.+/, '').replace(/[. ]+$/, '').slice(0, 80).trim();
+  return (s || 'Untitled').replace(/^(con|prn|aux|nul|com\d|lpt\d)$/i, '_$1');
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function fmtWhen(t) {
+  const d = new Date(t), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === addDays(now, -1).toDateString()) return 'Yesterday';
+  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function dueLabel(s) {
+  const d = parseYmd(s), t = today(), diff = Math.round((d - t) / 864e5);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  if (diff > 1 && diff < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+  return d.toLocaleDateString(undefined, d.getFullYear() === t.getFullYear() ? { weekday: 'short', month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
+}
+const EVERY = { day: 'every day', weekday: 'every weekday', week: 'every week', month: 'every month', year: 'every year' };
+function dueChip(d) {
+  const t = ymd(today()), cls = d < t ? ' over' : d === t ? ' today' : '';
+  return `<span class="chip due${cls}" title="Due ${esc(d)}">${esc(dueLabel(d))}</span>`;
+}
+
+/* ---------- notes: titles, tags, to-dos ---------- */
+const LI = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const HR = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const TASK_RE = /^(\s*)([-*+]|\d{1,9}[.)])\s+\[( |x|X)\](?:\s+(.*))?$/;
+const TOGGLE_RE = /^(\s*(?:>\s*)*(?:[-*+]|\d{1,9}[.)])\s+)\[( |x|X)\]/;
+const TAG_RE = /(^|[\s(])#([\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/-]*)/gu;
+const DUE_RE = /(^|\s)due:(\d{4}-\d{2}-\d{2})(?=\s|$)/;
+const EVERY_RE = /(^|\s)every:(day|weekday|week|month|year)(?=\s|$)/;
+const FENCE = /^\s*(```|~~~)/;
+
+function titleOf(body) {
+  for (const raw of body.split('\n')) {
+    const t = raw.replace(/^\s*#{1,6}\s+/, '').replace(/^\s*>\s*/, '').replace(/^\s*([-*+]|\d{1,9}[.)])\s+(\[[ xX]\]\s+)?/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[\[([^\]|]+)(\|[^\]]*)?\]\]/g, '$1').replace(/[*_~`=]/g, '').trim();
+    if (t) return t.slice(0, 120);
+  }
+  return 'Untitled';
+}
+const noteTitle = n => n.foreign && n.file ? n.file.split('/').pop().replace(/\.md$/i, '') : titleOf(n.body);
+function info(n) {
+  if (n._b === n.body && n._f === n.file) return n._i;
+  const tags = new Set(), tasks = [];
+  let code = false;
+  n.body.split('\n').forEach((L, i) => {
+    if (FENCE.test(L)) { code = !code; return; }
+    if (code) return;
+    const m = L.match(TASK_RE);
+    if (m) tasks.push({ line: i, done: m[3] !== ' ', text: m[4] || '', indent: m[1].replace(/\t/g, '    ').length });
+    if (L.includes('#')) for (const t of L.replace(/`[^`]*`/g, '').matchAll(TAG_RE)) tags.add(t[2].toLowerCase());
+  });
+  const title = noteTitle(n);
+  n._b = n.body; n._f = n.file;
+  return (n._i = { title, tags: [...tags].sort(), tasks, norm: norm(title + '\n' + n.body) });
+}
+function plain(s) {
+  return s.replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(\|([^\]]*))?\]\]/g, (_, a, b, c) => c || a)
+    .replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, ' ').replace(/^\s*#{1,6}\s+|^\s*>\s?|^\s*([-*+]|\d{1,9}[.)])\s+(\[[ xX]\]\s+)?/gm, '').replace(/(^|\s)(due|every):\S+/g, '$1')
+    .replace(/[*_~`=|]/g, '').replace(/\s+/g, ' ').trim();
+}
+function snippetOf(n, terms) {
+  const lines = n.body.split('\n');
+  let k = n.foreign ? 0 : lines.findIndex(l => l.trim()) + 1;
+  const rest = plain(lines.slice(Math.max(k, 0)).join('\n'));
+  const words = (terms || []).filter(t => !t.startsWith('#'));
+  if (words.length) {
+    const low = norm(rest);
+    let at = -1;
+    for (const w of words) { const i = low.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; }
+    if (at > 40) return '…' + rest.slice(at - 30, at + 150);
+  }
+  return rest.slice(0, 180);
+}
+function hl(text, terms) {
+  const words = (terms || []).filter(t => t && !t.startsWith('#'));
+  if (!words.length) return esc(text);
+  const low = norm(text);
+  if (low.length !== text.length) return esc(text);   // accents changed the length: show without highlights
+  const marks = [];
+  for (const w of words) { let i = 0; while ((i = low.indexOf(w, i)) >= 0) { marks.push([i, i + w.length]); i += w.length; } }
+  marks.sort((a, b) => a[0] - b[0]);
+  let out = '', at = 0;
+  for (const [a, b] of marks) { if (a < at) continue; out += esc(text.slice(at, a)) + '<mark>' + esc(text.slice(a, b)) + '</mark>'; at = b; }
+  return out + esc(text.slice(at));
+}
+function parseQuery(s) {
+  const terms = [];
+  s.replace(/"([^"]+)"|(\S+)/g, (_, a, b) => { terms.push(norm(a || b)); return ''; });
+  return terms;
+}
+function matches(n, terms) {
+  const I = info(n);
+  return terms.every(t => t.startsWith('#') && t.length > 1
+    ? I.tags.some(x => x === t.slice(1) || x.startsWith(t.slice(1) + '/'))
+    : I.norm.includes(t));
+}
+
+/* ---------- Markdown to HTML (everything is escaped; no HTML from notes is used) ---------- */
+function safeUrl(u) {
+  if (/^(https?:|mailto:|tel:)/i.test(u)) return { href: u };
+  if (/^[a-z][\w+.-]*:/i.test(u) || u.startsWith('//') || u.startsWith('#')) return null;   // javascript:, data:, file: and the like
+  return { att: fromMdPath(u) };
+}
+function linkHtml(label, url) {
+  const s = safeUrl(url);
+  if (!s) return label;
+  if (s.href) return `<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  return `<a href="#" data-att="${esc(s.att)}" title="Download ${esc(s.att.split('/').pop())}">${label}</a>`;
+}
+function imgHtml(alt, url) {
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(url)) return `<img alt="${esc(alt)}" src="${esc(url)}">`;
+  const s = safeUrl(url);
+  if (!s) return esc(alt);
+  // This page cannot load anything from the internet, so a web picture becomes a link instead.
+  if (s.href) return `<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${esc(alt || 'Picture on the web')}</a>`;
+  return `<img alt="${esc(alt)}" data-src="${esc(s.att)}">`;
+}
+function inline(s) {
+  const keep = [], K = h => '\u0001' + (keep.push(h) - 1) + '\u0002';
+  s = String(s).replace(/[\u0001\u0002]/g, '');
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => K('<code>' + esc(c) + '</code>'));
+  s = s.replace(/!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, (_, alt, url) => K(imgHtml(alt, url)));
+  s = s.replace(/\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g, (_, t, label) =>
+    K(`<a href="#" class="wiki${findByTitle(t) ? '' : ' missing'}" data-wiki="${esc(t.trim())}">${esc((label || t).trim())}</a>`));
+  s = s.replace(/\[([^\]\n]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, (_, t, url) => K(linkHtml(inline(t), url)));
+  s = s.replace(/<?\b(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"*_~])>?/g, (_, url) => K(`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`));
+  s = esc(s);
+  s = s.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>').replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<strong>$2</strong>');
+  s = s.replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>').replace(/(^|[^_\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?![_\w])/g, '$1<em>$2</em>');
+  s = s.replace(/~~(?=\S)([^\n]*?\S)~~/g, '<del>$1</del>').replace(/==(?=\S)([^\n]*?\S)==/g, '<mark>$1</mark>');
+  s = s.replace(TAG_RE, (_, pre, tag) => `${pre}<a href="#" class="tag" data-tag="${esc(tag.toLowerCase())}">#${tag}</a>`);
+  s = s.replace(new RegExp(DUE_RE.source, 'g'), (_, pre, d) => pre + dueChip(d));
+  s = s.replace(new RegExp(EVERY_RE.source, 'g'), (_, pre, e) => `${pre}<span class="chip">&#8635; ${EVERY[e]}</span>`);
+  return s.replace(/\u0001(\d+)\u0002/g, (_, i) => keep[i]);
+}
+const splitRow = L => { let t = L.trim(); if (t.startsWith('|')) t = t.slice(1); if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1); return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')); };
+const isTableStart = (L, N) => L.includes('|') && N != null && N.includes('|') && N.includes('-') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(N);
+const isBlock = (L, N) => FENCE.test(L) || /^\s{0,3}#{1,6}\s/.test(L) || HR.test(L) || /^\s*>/.test(L) || LI.test(L) || isTableStart(L, N);
+
+function renderMd(text, base = 0) {
+  const lines = text.split('\n'), out = [];
+  let i = 0, m;
+  while (i < lines.length) {
+    const L = lines[i];
+    if (!L.trim()) { i++; continue; }
+    if ((m = L.match(/^\s*(```|~~~)/))) {
+      const start = i, buf = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(m[1])) buf.push(lines[i++]);
+      i++;
+      out.push(`<pre data-line="${base + start}"><code>${esc(buf.join('\n'))}</code></pre>`);
+      continue;
+    }
+    if ((m = L.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) { out.push(`<h${m[1].length} data-line="${base + i}">${inline(m[2])}</h${m[1].length}>`); i++; continue; }
+    if (HR.test(L)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*>/.test(L)) {
+      const start = i, buf = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*> ?/, ''));
+      out.push(`<blockquote data-line="${base + start}">${renderMd(buf.join('\n'), base + start)}</blockquote>`);
+      continue;
+    }
+    if (isTableStart(L, lines[i + 1])) {
+      const head = splitRow(L), align = splitRow(lines[i + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : '');
+      const st = k => align[k] ? ` style="text-align:${align[k]}"` : '';
+      let h = `<table data-line="${base + i}"><thead><tr>${head.map((c, k) => `<th${st(k)}>${inline(c)}</th>`).join('')}</tr></thead><tbody>`;
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        const cells = splitRow(lines[i++]);
+        h += '<tr>' + head.map((_, k) => `<td${st(k)}>${inline(cells[k] || '')}</td>`).join('') + '</tr>';
+      }
+      out.push(h + '</tbody></table>');
+      continue;
+    }
+    if (LI.test(L)) { const [h, j] = mdList(lines, i, base); out.push(h); i = j; continue; }
+    const start = i, buf = [L]; i++;
+    while (i < lines.length && lines[i].trim() && !isBlock(lines[i], lines[i + 1])) buf.push(lines[i++]);
+    out.push(`<p data-line="${base + start}">${buf.map(x => inline(x.trim())).join('<br>')}</p>`);
+  }
+  return out.join('\n');
+}
+function mdList(lines, i, base) {
+  let html = '';
+  const stack = [];
+  while (i < lines.length) {
+    const L = lines[i], m = L.match(LI);
+    if (!m || HR.test(L)) {
+      if (!L.trim()) {
+        let j = i + 1; while (j < lines.length && !lines[j].trim()) j++;
+        if (j < lines.length && LI.test(lines[j]) && !HR.test(lines[j])) { i = j; continue; }
+        break;
+      }
+      if (!m && /^\s+\S/.test(L) && stack.length) { html += '<br>' + inline(L.trim()); i++; continue; }
+      break;
+    }
+    const ind = m[1].replace(/\t/g, '    ').length, tag = /\d/.test(m[2]) ? 'ol' : 'ul';
+    while (stack.length && ind < stack[stack.length - 1].ind) html += '</li></' + stack.pop().tag + '>';
+    let top = stack[stack.length - 1];
+    if (top && ind === top.ind && tag !== top.tag) { html += '</li></' + stack.pop().tag + '>'; top = stack[stack.length - 1]; }
+    if (top && ind === top.ind) html += '</li>';
+    else { const n = parseInt(m[2], 10); html += tag === 'ol' && n !== 1 ? `<ol start="${n}">` : `<${tag}>`; stack.push({ ind, tag }); }
+    const t = m[3].match(/^\[( |x|X)\](?:\s+(.*))?$/);
+    if (t) {
+      const done = t[1] !== ' ';
+      html += `<li class="task${done ? ' done' : ''}" data-line="${base + i}"><input type="checkbox" data-line="${base + i}"${done ? ' checked' : ''} title="Tick when done"><span>${inline(t[2] || '')}</span>`;
+    } else html += `<li data-line="${base + i}">${inline(m[3])}`;
+    i++;
+  }
+  while (stack.length) html += '</li></' + stack.pop().tag + '>';
+  return [html, i];
+}
+
+/* ---------- note files: Markdown with a short header ---------- */
+// ---
+// id: n…            notes made elsewhere have no id; they keep their own file name
+// created: …        and are only given a header if you pin them
+// updated: …
+// ---
+function parseNoteFile(text, path, mtime) {
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const meta = {}, extra = [];
+  let body = text;
+  const m = text.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  if (m) {
+    for (const line of m[1].split('\n')) { const k = line.match(/^(id|created|updated|pinned|trashed):[ \t]*(.*)$/); if (k) meta[k[1]] = k[2].trim(); else extra.push(line); }
+    body = text.slice(m[0].length);
+  }
+  const inTrash = path.startsWith('.trash/');
+  const id = /^[\w-]{4,64}$/.test(meta.id || '') ? meta.id : 'f-' + hashStr(path.replace(/^\.trash\//, ''));
+  const metaUpd = Date.parse(meta.updated) || 0;
+  return {
+    id, body, extra, foreign: id.startsWith('f-'), file: path, mtime, saved: true,
+    created: Date.parse(meta.created) || mtime,
+    updated: metaUpd && mtime <= metaUpd + 3000 ? metaUpd : mtime,   // newer file time: it was changed in another app
+    pinned: meta.pinned === 'true',
+    trashed: inTrash ? (Date.parse(meta.trashed) || mtime) : 0,
+  };
+}
+function serializeNote(n) {
+  const iso = t => new Date(t).toISOString(), fm = [];
+  if (!n.foreign) {
+    fm.push('id: ' + n.id, 'created: ' + iso(n.created), 'updated: ' + iso(n.updated));
+    if (n.pinned) fm.push('pinned: true');
+    if (n.trashed) fm.push('trashed: ' + iso(n.trashed));
+  } else if (n.pinned) fm.push('id: ' + n.id, 'pinned: true');
+  const all = fm.concat(n.extra || []);
+  return (all.length ? '---\n' + all.join('\n') + '\n---\n' : '') + n.body;
+}
+const mkNote = (body = '') => ({ id: uid(), body, created: Date.now(), updated: Date.now(), pinned: false, trashed: 0, extra: [], foreign: false, saved: false });
+
+/* ---------- storage: this browser (IndexedDB) ---------- */
+function idbOpen() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no IndexedDB'));
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('notes', { keyPath: 'id' }); db.createObjectStore('files'); db.createObjectStore('meta'); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error || new Error('IndexedDB failed'));
+    r.onblocked = () => rej(new Error('IndexedDB blocked'));
+  });
+}
+function idb(db, store, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode), s = t.objectStore(store);
+    let out; const r = fn(s);
+    if (r) r.onsuccess = () => { out = r.result; };
+    t.oncomplete = () => res(out);
+    t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
+  });
+}
+const metaGet = k => ST.db ? idb(ST.db, 'meta', 'readonly', s => s.get(k)) : Promise.resolve(null);
+const metaPut = (k, v) => ST.db ? idb(ST.db, 'meta', 'readwrite', s => s.put(v, k)) : Promise.resolve();
+const metaDel = k => ST.db ? idb(ST.db, 'meta', 'readwrite', s => s.delete(k)) : Promise.resolve();
+
+class BrowserStore {
+  constructor(db) { this.db = db; this.kind = 'browser'; this.label = 'this browser'; }
+  op(store, mode, fn) { return idb(this.db, store, mode, fn); }
+  async loadAll() { return ((await this.op('notes', 'readonly', s => s.getAll())) || []).map(n => ({ extra: [], foreign: false, ...n, saved: true })); }
+  get(id) { return this.op('notes', 'readonly', s => s.get(id)); }
+  save(n) {
+    const rec = { id: n.id, body: n.body, created: n.created, updated: n.updated, pinned: !!n.pinned, trashed: n.trashed || 0, extra: n.extra || [], foreign: !!n.foreign, file: n.foreign ? n.file : undefined };
+    return this.op('notes', 'readwrite', s => s.put(rec));
+  }
+  remove(n) { return this.op('notes', 'readwrite', s => s.delete(n.id)); }
+  async has(p) { return (await this.op('files', 'readonly', s => s.count(p))) > 0; }
+  async putFile(name, blob) {
+    let p = 'attachments/' + name, i = 2;
+    while (await this.has(p)) p = 'attachments/' + numbered(name, i++);
+    await this.put(p, blob);
+    return p;
+  }
+  // Kept as plain bytes: some browsers (Safari) cannot store Blob objects here.
+  async put(p, blob) { const rec = { type: blob.type || '', buf: await blob.arrayBuffer() }; await this.op('files', 'readwrite', s => s.put(rec, p)); }
+  async putAt(p, blob) { if (!(await this.has(p))) await this.put(p, blob); }
+  async getFile(p) {
+    const r = await this.op('files', 'readonly', s => s.get(p));
+    return !r ? null : r instanceof Blob ? r : new Blob([r.buf], { type: r.type });
+  }
+  async files() {
+    const keys = await this.op('files', 'readonly', s => s.getAllKeys()), out = [];
+    for (const k of keys) out.push({ path: k, blob: await this.getFile(k) });
+    return out;
+  }
+  async clear() { await this.op('notes', 'readwrite', s => s.clear()); await this.op('files', 'readwrite', s => s.clear()); }
+}
+// Last resort when the browser has no IndexedDB for this page: notes in localStorage, pictures only until the window closes.
+class LocalStore {
+  constructor() { this.kind = 'browser'; this.label = 'this browser'; this.limited = true; this.mem = new Map(); }
+  all() { try { return JSON.parse(localStorage.getItem(PREF + 'notes') || '{}'); } catch { return {}; } }
+  write(o) { localStorage.setItem(PREF + 'notes', JSON.stringify(o)); }
+  async loadAll() { return Object.values(this.all()).map(n => ({ extra: [], foreign: false, ...n, saved: true })); }
+  async get(id) { return this.all()[id]; }
+  async save(n) { const o = this.all(); o[n.id] = { id: n.id, body: n.body, created: n.created, updated: n.updated, pinned: !!n.pinned, trashed: n.trashed || 0 }; this.write(o); }
+  async remove(n) { const o = this.all(); delete o[n.id]; this.write(o); }
+  async putFile(name, blob) { let p = 'attachments/' + name, i = 2; while (this.mem.has(p)) p = 'attachments/' + numbered(name, i++); this.mem.set(p, blob); return p; }
+  async putAt(p, blob) { if (!this.mem.has(p)) this.mem.set(p, blob); }
+  async getFile(p) { return this.mem.get(p) || null; }
+  async files() { return [...this.mem].map(([path, blob]) => ({ path, blob })); }
+  async clear() { this.write({}); this.mem.clear(); }
+}
+
+/* ---------- storage: a folder you choose (one .md file per note) ---------- */
+const samePath = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+class FolderStore {
+  constructor(dir) { this.dir = dir; this.kind = 'folder'; this.label = dir.name; }
+  async dirOf(parts, create) { let d = this.dir; for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; }
+  async fh(path, create) { const parts = path.split('/'); return (await this.dirOf(parts.slice(0, -1), create)).getFileHandle(parts[parts.length - 1], { create }); }
+  async exists(path) { try { await this.fh(path, false); return true; } catch { return false; } }
+  async write(path, data) {
+    const h = await this.fh(path, true), w = await h.createWritable();
+    try { await w.write(data); await w.close(); } catch (e) { try { await w.abort(); } catch {} throw e; }
+    return (await h.getFile()).lastModified;
+  }
+  async del(path) { const parts = path.split('/'); await (await this.dirOf(parts.slice(0, -1), false)).removeEntry(parts[parts.length - 1]); }
+  async scan() {
+    const out = [];
+    const walk = async (d, prefix) => {
+      for await (const [name, h] of d.entries()) if (h.kind === 'file' && /\.md$/i.test(name) && !name.startsWith('.')) out.push({ path: prefix + name, file: await h.getFile() });
+    };
+    await walk(this.dir, '');
+    let t = null; try { t = await this.dir.getDirectoryHandle('.trash'); } catch {}
+    if (t) await walk(t, '.trash/');
+    return out;
+  }
+  async loadAll() {
+    const out = [], ids = new Set();
+    for (const { path, file } of await this.scan()) {
+      const n = parseNoteFile(await file.text(), path, file.lastModified);
+      if (ids.has(n.id)) n.id = uid();   // a copied file: same id twice
+      ids.add(n.id); out.push(n);
+    }
+    return out;
+  }
+  async save(n) {
+    const folder = n.trashed ? '.trash/' : '';
+    let path;
+    if (n.foreign && n.file) path = folder + n.file.split('/').pop();   // made elsewhere: keep its name
+    else {
+      const base = fileBase(titleOf(n.body));
+      path = folder + base + '.md';
+      for (let i = 2; !samePath(path, n.file) && await this.exists(path); i++) path = folder + base + ' ' + i + '.md';
+    }
+    if (samePath(path, n.file)) path = n.file;   // the same file (perhaps only the letter case changed)
+    const mtime = await this.write(path, serializeNote(n));
+    if (n.file && n.file !== path) await this.del(n.file).catch(() => {});
+    n.file = path; n.mtime = mtime;
+  }
+  async remove(n) { if (n.file) await this.del(n.file).catch(e => { if (e.name !== 'NotFoundError') throw e; }); }
+  async putFile(name, blob) {
+    let p = 'attachments/' + name, i = 2;
+    while (await this.exists(p)) p = 'attachments/' + numbered(name, i++);
+    await this.write(p, blob);
+    return p;
+  }
+  async putAt(p, blob) { if (!(await this.exists(p))) await this.write(p, blob); }
+  async getFile(p) { try { return await (await this.fh(p, false)).getFile(); } catch { return null; } }
+  async files() {
+    const out = [];
+    let d = null; try { d = await this.dir.getDirectoryHandle('attachments'); } catch {}
+    if (d) for await (const [name, h] of d.entries()) if (h.kind === 'file') out.push({ path: 'attachments/' + name, blob: await h.getFile() });
+    return out;
+  }
+  // What changed in the folder since we last looked (another app, a sync program, another computer).
+  async poll(notes) {
+    const scanned = await this.scan(), seen = new Set(scanned.map(s => s.path)), byPath = new Map();
+    for (const n of notes.values()) if (n.file) byPath.set(n.file, n);
+    const gone = [...byPath.values()].filter(n => !seen.has(n.file)), changed = [];
+    for (const { path, file } of scanned) {
+      const n = byPath.get(path);
+      if (n && n.mtime === file.lastModified) continue;
+      changed.push({ p: parseNoteFile(await file.text(), path, file.lastModified), n });
+    }
+    return { changed, gone };
+  }
+}
+
+/* ---------- app state ---------- */
+const ST = { db: null, store: null, notes: new Map(), cur: null, view: 'all', tag: null, terms: [], sort: pref.get('sort', 'updated'),
+             mode: pref.get('mode', 'edit'), taskFilter: 'open', dirty: new Set(), saveT: 0, rawQuick: false };
+let Q = Promise.resolve();
+const queue = fn => { const p = Q.then(() => fn()); Q = p.catch(() => {}); return p; };   // one storage job at a time
+const curNote = () => ST.notes.get(ST.cur) || null;
+const live = () => [...ST.notes.values()].filter(n => !n.trashed);
+const findByTitle = t => { const k = t.trim().toLowerCase(); return live().find(n => info(n).title.toLowerCase() === k) || null; };
+
+function markDirty(n) {
+  ST.dirty.add(n.id);
+  setSaveState('Saving…');
+  clearTimeout(ST.saveT);
+  ST.saveT = setTimeout(flush, 350);
+}
+async function flush() {
+  clearTimeout(ST.saveT);
+  const ids = [...ST.dirty]; ST.dirty.clear();
+  let failed = null;
+  for (const id of ids) {
+    const n = ST.notes.get(id);
+    if (!n || (!n.body.trim() && !n.saved)) continue;   // a new, still-empty note: nothing to keep yet
+    try { await queue(() => ST.store.save(n)); n.saved = true; }
+    catch (e) { ST.dirty.add(id); failed = e; }
+  }
+  await Q;
+  if (failed) { setSaveState('Not saved', true); toast('Could not save: ' + failed.message); clearTimeout(ST.saveT); ST.saveT = setTimeout(flush, 5000); }
+  else if (!ST.dirty.size) setSaveState('Saved');
+  if (ids.length && ST.bc) ST.bc.postMessage({ ids });
+}
+function setSaveState(t, bad) { const e = $('#saveState'); e.textContent = t; e.classList.toggle('bad', !!bad); }
+function setBody(n, body) {
+  n.body = body; n.updated = Date.now(); markDirty(n);
+  if (n.id === ST.cur) renderEditor();
+}
+
+/* ---------- views ---------- */
+function visibleNotes() {
+  let arr = [...ST.notes.values()].filter(n => ST.view === 'trash' ? n.trashed : !n.trashed);
+  if (ST.view === 'pinned') arr = arr.filter(n => n.pinned);
+  if (ST.view === 'tag') arr = arr.filter(n => info(n).tags.some(t => t === ST.tag || t.startsWith(ST.tag + '/')));
+  if (ST.terms.length) arr = arr.filter(n => matches(n, ST.terms));
+  const key = ST.sort;
+  arr.sort((a, b) => (ST.view !== 'trash' && (b.pinned - a.pinned)) ||
+    (key === 'title' ? info(a).title.localeCompare(info(b).title, undefined, { numeric: true, sensitivity: 'base' })
+      : key === 'created' ? b.created - a.created : (ST.view === 'trash' ? b.trashed - a.trashed : b.updated - a.updated)));
+  return arr;
+}
+function setView(v, tag) {
+  ST.view = v; ST.tag = tag || null;
+  $('#app').classList.toggle('todos', v === 'todos');
+  hideMenu();
+  renderNav();
+  if (v === 'todos') { renderTodos(); return; }
+  renderList();
+  const arr = visibleNotes();
+  if (!arr.some(n => n.id === ST.cur)) openNote(arr[0] ? arr[0].id : null);
+  else renderEditor();
+}
+function renderNav() {
+  const notes = live(), tasks = allTasks().filter(t => !t.done), t = ymd(today());
+  const hot = tasks.filter(x => x.due && x.due <= t).length;
+  $('#cAll').textContent = notes.length || '';
+  $('#cPin').textContent = notes.filter(n => n.pinned).length || '';
+  $('#cTrash').textContent = ST.notes.size - notes.length || '';
+  const ct = $('#cTodo'); ct.textContent = hot || tasks.length || ''; ct.classList.toggle('hot', hot > 0);
+  ct.title = hot ? hot + ' due today or late' : '';
+  const counts = new Map();
+  for (const n of notes) for (const g of info(n).tags) counts.set(g, (counts.get(g) || 0) + 1);
+  const tags = [...counts].sort((a, b) => a[0].localeCompare(b[0]));
+  $('#tagList').innerHTML = tags.length ? tags.map(([g, c]) =>
+    `<button class="nv tagv${ST.view === 'tag' && ST.tag === g ? ' on' : ''}" data-tag="${esc(g)}"><span class="hash">#</span><span class="lbl">${esc(g)}</span><span class="n">${c}</span></button>`).join('')
+    : '<div class="none">Write #something in a note to tag it.</div>';
+  for (const b of $$('#nav .nv[data-view]')) b.classList.toggle('on', b.dataset.view === ST.view);
+}
+function renderList() {
+  const arr = visibleNotes();
+  const titles = { all: 'All notes', pinned: 'Pinned', trash: 'Trash', tag: '#' + ST.tag };
+  $('#listTitle').textContent = ST.terms.length ? `Search: ${q.value.trim()}` : titles[ST.view] || 'Notes';
+  $('#trashTools').hidden = ST.view !== 'trash' || !arr.length;
+  $('#sortSel').value = ST.sort;
+  const empty = ST.terms.length ? 'No notes match your search.' : ST.view === 'trash' ? 'The trash is empty.' : ST.view === 'pinned' ? 'Pin a note to keep it here.' : 'No notes yet. Click New note to start.';
+  $('#list').innerHTML = arr.length ? arr.map(itemHtml).join('') : `<div class="empty">${empty}</div>`;
+}
+function itemHtml(n) {
+  const I = info(n), done = I.tasks.filter(t => t.done).length;
+  return `<div class="item${n.id === ST.cur ? ' on' : ''}" data-id="${esc(n.id)}">` +
+    `<div class="t">${n.pinned && !n.trashed ? '<svg class="i"><use href="#i-pin"/></svg>' : ''}<span>${n.body.trim() || n.foreign ? hl(I.title, ST.terms) : '<i>New note</i>'}</span></div>` +
+    `<div class="s">${hl(snippetOf(n, ST.terms), ST.terms)}</div>` +
+    `<div class="m"><span>${fmtWhen(ST.sort === 'created' ? n.created : n.updated)}</span>` +
+    (I.tasks.length ? `<span class="pr"><svg class="i"><use href="#i-todo"/></svg>${done}/${I.tasks.length}</span>` : '') +
+    I.tags.slice(0, 3).map(t => `<span class="tg">#${esc(t)}</span>`).join('') + '</div></div>';
+}
+let listT = 0;
+const listSoon = () => { clearTimeout(listT); listT = setTimeout(() => { renderList(); renderNav(); }, 160); };
+
+function openNote(id, opts = {}) {
+  const prev = curNote();
+  if (prev && prev.id !== id) leaveNote(prev);
+  ST.cur = id && ST.notes.has(id) ? id : null;
+  if (ST.cur) pref.set('last', ST.cur);
+  const n = curNote();
+  src.value = n ? n.body : '';
+  src.scrollTop = 0; view.scrollTop = 0;
+  try { src.setSelectionRange(0, 0); } catch {}
+  for (const el of $$('#list .item')) el.classList.toggle('on', el.dataset.id === ST.cur);
+  renderEditor();
+  if (!n) return;
+  if (opts.line != null) gotoLine(opts.line);
+  else if (opts.find && ST.terms.length) findInNote(n);
+  else if (opts.end) { src.focus(); src.setSelectionRange(src.value.length, src.value.length); }
+  if (opts.focus && ST.mode !== 'read') src.focus();
+}
+function leaveNote(n) {
+  if (n.trashed || n.foreign) return;
+  if (!n.body.trim() || (!n.saved && n.body === n.template)) {   // left empty: don't keep it
+    ST.notes.delete(n.id); ST.dirty.delete(n.id);
+    if (n.saved) queue(() => ST.store.remove(n)).catch(() => {});
+    listSoon();
+  }
+}
+function gotoLine(line) {
+  const lines = src.value.split('\n'); let pos = 0;
+  for (let k = 0; k < line && k < lines.length; k++) pos += lines[k].length + 1;
+  if (ST.mode === 'read') setMode('split');
+  src.focus(); src.setSelectionRange(pos, pos + (lines[line] || '').length);
+  src.scrollTop = Math.max(0, line * parseFloat(getComputedStyle(src).lineHeight) - src.clientHeight / 3);
+}
+function findInNote(n) {
+  const w = ST.terms.find(t => !t.startsWith('#'));
+  if (!w) return;
+  const i = norm(n.body).indexOf(w);
+  if (i < 0 || ST.mode === 'read') return;
+  src.focus(); src.setSelectionRange(i, i + w.length);
+  src.blur(); src.focus();   // scrolls the selection into view
+}
+function renderEditor() {
+  const n = curNote();
+  $('#edMain').hidden = !n; $('#noNote').hidden = !!n;
+  if (!n) {
+    document.title = 'Local Notes';
+    const trash = ST.view === 'trash';
+    $('#noNoteBig').textContent = trash ? 'Nothing selected' : 'No note open';
+    $('#noNoteSub').textContent = trash ? 'Deleted notes stay here for 30 days.' : 'Pick a note on the left, or start a new one.';
+    $('#noNoteNew').hidden = trash;
+    return;
+  }
+  if (src.value !== n.body) {
+    const a = src.selectionStart, b = src.selectionEnd;
+    src.value = n.body;
+    src.setSelectionRange(Math.min(a, n.body.length), Math.min(b, n.body.length));
+  }
+  src.readOnly = !!n.trashed;
+  $('#trashBar').hidden = !n.trashed;
+  $('#fmt').style.visibility = n.trashed || ST.mode === 'read' ? 'hidden' : '';
+  const mode = n.trashed ? 'read' : ST.mode;
+  $('#edBody').className = 'm-' + mode;
+  for (const b of $$('#modeSeg button')) b.classList.toggle('on', b.dataset.mode === mode);
+  $('#modeSeg').style.visibility = n.trashed ? 'hidden' : '';
+  $('#pinBtn').classList.toggle('on', !!n.pinned);
+  $('#pinBtn').hidden = !!n.trashed; $('#moreBtn').hidden = !!n.trashed;
+  $('#pinBtn').title = n.pinned ? 'Unpin' : 'Pin to the top';
+  if (mode !== 'edit') renderPreview();
+  renderFoot();
+  document.title = info(n).title + ' - Local Notes';
+  if (!ST.dirty.has(n.id)) setSaveState(n.saved ? (ST.store.kind === 'folder' ? 'Saved to folder' : 'Saved') : '');
+}
+function renderFoot() {
+  const n = curNote(); if (!n) return;
+  const words = (n.body.match(/\S+/g) || []).length, I = info(n), done = I.tasks.filter(t => t.done).length;
+  $('#wc').textContent = words + (words === 1 ? ' word' : ' words') + (I.tasks.length ? ` · ${done} of ${I.tasks.length} to-dos done` : '');
+  $('#dates').textContent = 'Edited ' + fmtWhen(n.updated) + ' · Created ' + fmtWhen(n.created) + (n.file && ST.store.kind === 'folder' ? ' · ' + n.file : '');
+}
+let prevT = 0;
+function renderPreview() {
+  const n = curNote(); if (!n) return;
+  const top = view.scrollTop;
+  view.innerHTML = renderMd(n.body) || '<p style="color:var(--muted)">Nothing here yet.</p>';
+  view.scrollTop = top;
+  resolveImages(view);
+}
+function setMode(m) {
+  ST.mode = m; pref.set('mode', m); renderEditor();
+  if (m !== 'read') src.focus();
+}
+
+/* ---------- pictures and other attached files ---------- */
+const urlCache = new Map();
+function attUrl(p) {
+  if (!urlCache.has(p)) urlCache.set(p, ST.store.getFile(p).then(b => b ? URL.createObjectURL(b) : null).catch(() => null));
+  return urlCache.get(p);
+}
+function dropUrlCache() { for (const p of urlCache.values()) p.then(u => u && URL.revokeObjectURL(u)); urlCache.clear(); }
+async function resolveImages(root) {
+  await Promise.all($$('img[data-src]', root).map(async img => {
+    const u = await attUrl(img.dataset.src);
+    if (u) img.src = u;
+    else { const s = document.createElement('span'); s.className = 'chip over'; s.textContent = 'Missing picture: ' + img.dataset.src.split('/').pop(); img.replaceWith(s); }
+  }));
+}
+const isImage = f => /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/i.test(f.type) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name);
+const safeName = s => (s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^\.+/, '').slice(-100) || 'file';
+async function attachFiles(files) {
+  const n = curNote();
+  if (!n || n.trashed) { toast('Open a note first, then add pictures or files to it.'); return; }
+  const bits = [];
+  for (const f of files) {
+    let name = safeName(f.name);
+    if (!f.name || f.name === 'image.png') { const d = new Date(); name = `Pasted image ${ymd(d)} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; }
+    try {
+      const p = await queue(() => ST.store.putFile(name, f));
+      bits.push(isImage(f) ? `![](${mdPath(p)})` : `[${name.replace(/[[\]]/g, '')}](${mdPath(p)})`);
+    } catch (e) { toast('Could not add ' + name + ': ' + e.message); }
+  }
+  if (!bits.length) return;
+  if (ST.mode === 'read') setMode('split');
+  const v = src.value, a = src.selectionStart;
+  const before = a > 0 && v[a - 1] !== '\n' ? '\n' : '';
+  src.focus();
+  insertText(before + bits.join('\n') + '\n');
+}
+async function openAttachment(p) {
+  const b = await ST.store.getFile(p);
+  if (!b) return toast('That file is missing: ' + p);
+  downloadBlob(b, p.split('/').pop());
+}
+
+/* ---------- writing helpers ---------- */
+function insertText(text) {
+  src.focus();
+  let ok = false;
+  try { ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete'); } catch {}
+  if (!ok) {   // keeps working where the browser has no execCommand
+    const a = src.selectionStart, b = src.selectionEnd;
+    src.setRangeText(text, a, b, 'end');
+    src.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+function curLine() {
+  const v = src.value, a = src.selectionStart, s = v.lastIndexOf('\n', a - 1) + 1;
+  let e = v.indexOf('\n', a); if (e < 0) e = v.length;
+  return { s, e, text: v.slice(s, e), caret: a };
+}
+function lineOp(fn) {
+  const v = src.value, a = src.selectionStart, b = src.selectionEnd;
+  const s = v.lastIndexOf('\n', a - 1) + 1;
+  let e = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); if (e < 0) e = v.length;
+  const out = fn(v.slice(s, e).split('\n')).join('\n');
+  src.setSelectionRange(s, e); insertText(out);
+  src.setSelectionRange(s + out.length, s + out.length);
+}
+const stripMarker = l => l.replace(/^(\s*)(?:>\s?)?(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\[[ xX]\]\s+)?/, '$1');
+function rebuild(l, all, add, idx) {
+  if (!l.trim()) return l;
+  if (all) return stripMarker(l);
+  const ind = l.match(/^\s*/)[0];
+  return ind + add(idx) + stripMarker(l).slice(ind.length);
+}
+function wrapSel(l, r = l, ph = 'text') {
+  const v = src.value, a = src.selectionStart, b = src.selectionEnd, sel = v.slice(a, b);
+  if (sel && v.slice(a - l.length, a) === l && v.slice(b, b + r.length) === r) {   // already wrapped: unwrap
+    src.setSelectionRange(a - l.length, b + r.length); insertText(sel); src.setSelectionRange(a - l.length, b - l.length); return;
+  }
+  const t = sel || ph;
+  insertText(l + t + r); src.setSelectionRange(a + l.length, a + l.length + t.length);
+}
+function toggleTaskHere() {
+  lineOp(lines => lines.map(l => {
+    if (!l.trim() && lines.length > 1) return l;
+    if (TOGGLE_RE.test(l)) return l.replace(TOGGLE_RE, (m, pre, x) => pre + (x === ' ' ? '[x]' : '[ ]'));
+    const ind = l.match(/^\s*/)[0];
+    return ind + '- [ ] ' + stripMarker(l).slice(ind.length);
+  }));
+}
+function format(f) {
+  const n = curNote(); if (!n || n.trashed) return;
+  if (ST.mode === 'read') setMode('split');
+  src.focus();
+  switch (f) {
+    case 'b': return wrapSel('**');
+    case 'i': return wrapSel('*');
+    case 's': return wrapSel('~~');
+    case 'code': return src.value.slice(src.selectionStart, src.selectionEnd).includes('\n') ? wrapSel('```\n', '\n```', 'code') : wrapSel('`', '`', 'code');
+    case 'h': return lineOp(ls => ls.map(l => /^#{1,6}\s/.test(l) ? l.replace(/^#{1,6}\s+/, '') : '## ' + l));
+    case 'ul': return lineOp(ls => { const all = ls.filter(l => l.trim()).every(l => /^\s*[-*+]\s+(?!\[[ xX]\])/.test(l)); return ls.map(l => rebuild(l, all, () => '- ')); });
+    case 'ol': return lineOp(ls => { const all = ls.filter(l => l.trim()).every(l => /^\s*\d{1,9}[.)]\s/.test(l)); let k = 0; return ls.map(l => l.trim() ? rebuild(l, all, () => ++k + '. ') : l); });
+    case 'task': return toggleTaskHere();
+    case 'quote': return lineOp(ls => { const all = ls.filter(l => l.trim()).every(l => /^\s*>/.test(l)); return ls.map(l => all ? l.replace(/^(\s*)>\s?/, '$1') : '> ' + l); });
+    case 'link': {
+      const a = src.selectionStart, sel = src.value.slice(a, src.selectionEnd) || 'link text';
+      insertText('[' + sel + '](https://)'); const u = a + sel.length + 3; src.setSelectionRange(u, u + 8); return;
+    }
+    case 'pic': return $('#attachIn').click();
+    case 'table': {
+      const v = src.value, a = src.selectionStart, pre = a > 0 && v[a - 1] !== '\n' ? '\n\n' : '';
+      return insertText(pre + '| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n');
+    }
+    case 'hr': { const v = src.value, a = src.selectionStart; return insertText((a > 0 && v[a - 1] !== '\n' ? '\n' : '') + '\n---\n\n'); }
+    case 'date': return insertText(ymd(new Date()));
+  }
+}
+function onEditorKey(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'b' || k === 'i') { e.preventDefault(); return format(k); }
+    if (e.key === 'Enter') { e.preventDefault(); return toggleTaskHere(); }
+  }
+  if (e.key === 'Enter' && !mod && !e.shiftKey && !e.altKey && src.selectionStart === src.selectionEnd && !e.isComposing) {
+    const L = curLine(), m = L.text.match(/^(\s*(?:>\s?)*)(?:([-*+]|\d{1,9}[.)])\s+(\[[ xX]\]\s+)?)?/);
+    if (m && m[2] && L.caret >= L.s + m[0].length) {
+      e.preventDefault();
+      if (!L.text.slice(m[0].length).trim()) {   // an empty item: end the list
+        src.setSelectionRange(L.s, L.e); insertText(''); return;
+      }
+      let bullet = m[2];
+      if (/\d/.test(bullet)) bullet = (parseInt(bullet, 10) + 1) + bullet.slice(-1);
+      insertText('\n' + m[1] + bullet + ' ' + (m[3] ? '[ ] ' : ''));
+    }
+    return;
+  }
+  if (e.key === 'Tab' && !mod && !e.altKey) {
+    const L = curLine(), multi = src.value.slice(src.selectionStart, src.selectionEnd).includes('\n');
+    if (multi || LI.test(L.text) || e.shiftKey) {
+      e.preventDefault();
+      lineOp(ls => ls.map(l => e.shiftKey ? l.replace(/^(\t| {1,4})/, '') : (l.trim() ? '\t' + l : l)));
+    } else { e.preventDefault(); insertText('\t'); }
+  }
+}
+
+/* ---------- to-dos ---------- */
+function allTasks() {
+  const out = [];
+  for (const n of ST.notes.values()) {
+    if (n.trashed) continue;
+    for (const t of info(n).tasks) {
+      const due = t.text.match(DUE_RE), ev = t.text.match(EVERY_RE);
+      out.push({ ...t, note: n, due: due ? due[2] : null, every: ev ? ev[2] : null,
+                 label: t.text.replace(DUE_RE, '$1').replace(EVERY_RE, '$1').replace(/\s+/g, ' ').trim() });
+    }
+  }
+  return out;
+}
+function nextDue(due, every, now = today()) {
+  let d = due ? parseYmd(due) : new Date(now);
+  const step = x => {
+    if (every === 'day') return addDays(x, 1);
+    if (every === 'weekday') { let y = addDays(x, 1); while (y.getDay() === 0 || y.getDay() === 6) y = addDays(y, 1); return y; }
+    if (every === 'week') return addDays(x, 7);
+    if (every === 'month') return addMonths(x, 1);
+    return addMonths(x, 12);
+  };
+  do d = step(d); while (d <= now);
+  return ymd(d);
+}
+// Tick or untick the to-do on one line of a note. A repeating to-do moves to its next date instead.
+function toggleTask(n, line) {
+  const lines = n.body.split('\n'), L = lines[line];
+  if (L == null) return null;
+  const m = L.match(TOGGLE_RE); if (!m) return null;
+  const ev = L.match(EVERY_RE);
+  let next = null;
+  if (m[2] === ' ' && ev) {
+    const du = L.match(DUE_RE);
+    next = nextDue(du && du[2], ev[2]);
+    lines[line] = du ? L.replace(DUE_RE, `$1due:${next}`) : L.replace(/\s*$/, '') + ' due:' + next;
+  } else lines[line] = L.replace(TOGGLE_RE, (x, pre, c) => pre + (c === ' ' ? '[x]' : '[ ]'));
+  setBody(n, lines.join('\n'));
+  return { next };
+}
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// "Pay rent tomorrow every month" -> text "Pay rent", due tomorrow, repeats monthly.
+function parseQuick(s, now = today()) {
+  let text = ' ' + s.replace(/\s+/g, ' ').trim() + ' ', due = null, every = null;
+  const take = (re, fn) => { const m = text.match(re); if (m && fn(m) !== false) text = text.replace(m[0], ' '); };
+  const wdNext = (name, allowToday) => { const k = WEEKDAYS.findIndex(w => w.startsWith(name.toLowerCase().slice(0, 3))); let d = new Date(now); for (let i = 0; i < 8; i++) { if (d.getDay() === k && (i > 0 || allowToday)) return ymd(d); d = addDays(d, 1); } return null; };
+  take(/\s(?:due:)?(\d{4}-\d{2}-\d{2})\s/i, m => { due = m[1]; });
+  take(/\severy:?\s?(day|weekday|week|month|year)\s/i, m => { every = m[1].toLowerCase(); });
+  take(/\s(daily|weekly|monthly|yearly|annually)\s/i, m => { every = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year', annually: 'year' }[m[1].toLowerCase()]; });
+  take(/\severy\s+(sun|mon|tue|wed|thu|fri|sat)[a-z]*\s/i, m => { every = 'week'; due = due || wdNext(m[1], true); });
+  if (!due) take(/\s(today|tonight)\s/i, () => { due = ymd(now); });
+  if (!due) take(/\s(tomorrow|tmrw|tmr)\s/i, () => { due = ymd(addDays(now, 1)); });
+  if (!due) take(/\snext week\s/i, () => { due = wdNext('mon', false); });
+  if (!due) take(/\sin (\d{1,3}) (day|days|week|weeks|month|months)\s/i, m => { const k = +m[1]; due = ymd(/^d/i.test(m[2]) ? addDays(now, k) : /^w/i.test(m[2]) ? addDays(now, 7 * k) : addMonths(now, k)); });
+  if (!due) take(/\s(?:on |next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\s/i, m => { due = wdNext(m[1], false); });
+  if (!due) take(/\son (sun|mon|tues?|wed|thur?s?|fri|sat)\s/i, m => { due = wdNext(m[1], false); });
+  const md = (mo, day) => { const k = MONTHS.indexOf(mo.toLowerCase().slice(0, 3)), dd = +day; if (k < 0 || dd < 1 || dd > 31) return false; let d = new Date(now.getFullYear(), k, dd); if (d < now) d = new Date(now.getFullYear() + 1, k, dd); due = ymd(d); };
+  if (!due) take(/\s(?:on )?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\s/i, m => md(m[1], m[2]));
+  if (!due) take(/\s(?:on )?(\d{1,2})(?:st|nd|rd|th)? (jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s/i, m => md(m[2], m[1]));
+  if (every && !due) due = ymd(now);
+  return { text: text.replace(/\s+/g, ' ').trim(), due, every };
+}
+function renderTodos() {
+  const tasks = allTasks(), td = ymd(today()), wk = ymd(addDays(today(), 7));
+  const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || info(a.note).title.localeCompare(info(b.note).title) || a.line - b.line;
+  let groups;
+  if (ST.taskFilter === 'done') groups = [['Done', '', tasks.filter(t => t.done).sort((a, b) => b.note.updated - a.note.updated || a.line - b.line)]];
+  else {
+    const open = tasks.filter(t => !t.done).sort(byDue);
+    groups = [['Late', 'over', open.filter(t => t.due && t.due < td)], ['Today', 'today', open.filter(t => t.due === td)],
+              ['Next 7 days', '', open.filter(t => t.due > td && t.due <= wk)], ['Later', '', open.filter(t => t.due > wk)], ['No date', '', open.filter(t => !t.due)]];
+  }
+  const html = groups.filter(g => g[2].length).map(([name, cls, list]) =>
+    `<h3 class="g ${cls}">${name}<span>${list.length}</span></h3>` + list.map(t =>
+      `<div class="trow${t.done ? ' done' : ''}" data-id="${esc(t.note.id)}" data-line="${t.line}" style="margin-left:${Math.min(t.indent, 12) * 5}px">` +
+      `<input type="checkbox"${t.done ? ' checked' : ''} title="${t.done ? 'Mark as not done' : 'Done'}">` +
+      `<div class="tt" title="Open in its note">${inline(t.label) || '<i>(empty)</i>'}${t.every ? ` <span class="chip">&#8635; ${EVERY[t.every]}</span>` : ''}</div>` +
+      (t.due ? dueChip(t.due) : '') + `<span class="src" title="Open the note">${esc(info(t.note).title)}</span></div>`).join('')).join('');
+  $('#taskList').innerHTML = html || `<div class="empty">${ST.taskFilter === 'done' ? 'Nothing ticked off yet.' : 'Nothing to do. Add a to-do above, or write "- [ ] something" in any note.'}</div>`;
+  for (const b of $$('#taskFilter button')) b.classList.toggle('on', b.dataset.tf === ST.taskFilter);
+  const sel = $('#taskNote'), keep = sel.value;
+  const others = live().filter(n => info(n).title.toLowerCase() !== 'to-dos' && n.body.trim()).sort((a, b) => b.updated - a.updated).slice(0, 40);
+  sel.innerHTML = '<option value="">Note: To-dos</option>' + others.map(n => `<option value="${esc(n.id)}">Note: ${esc(info(n).title.slice(0, 40))}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+  updateHint();
+}
+function updateHint() {
+  const v = $('#taskIn').value, h = $('#taskHint');
+  if (!v.trim()) { ST.rawQuick = false; h.innerHTML = ''; return; }
+  const p = parseQuick(v), due = $('#taskDue').value || p.due;
+  if (ST.rawQuick || (!p.due && !p.every && !$('#taskDue').value)) { h.innerHTML = ST.rawQuick ? 'Added exactly as written. <button type="button" class="link" id="hintUse">Read the date again</button>' : ''; return; }
+  h.innerHTML = (due ? 'Due ' + dueChip(due) : '') + (p.every && !ST.rawQuick ? ` <span class="chip">&#8635; ${EVERY[p.every]}</span>` : '') +
+    (p.due || p.every ? ` <button type="button" class="link" id="hintRaw" title="Don't read a date from the words">Not a date</button>` : '');
+}
+async function addQuick() {
+  const inp = $('#taskIn'), raw = inp.value.trim();
+  if (!raw) return;
+  const p = ST.rawQuick ? { text: raw, due: null, every: null } : parseQuick(raw);
+  if ($('#taskDue').value) p.due = $('#taskDue').value;
+  if (!p.text) p.text = raw;
+  const line = '- [ ] ' + p.text + (p.due ? ' due:' + p.due : '') + (p.every ? ' every:' + p.every : '');
+  let n = ST.notes.get($('#taskNote').value);
+  if (!n || n.trashed) n = findByTitle('To-dos');
+  if (!n) { n = mkNote('# To-dos\n\n'); ST.notes.set(n.id, n); }
+  setBody(n, n.body.replace(/\s*$/, '') + (n.body.trim() ? '\n' : '') + line + '\n');
+  inp.value = ''; $('#taskDue').value = ''; ST.rawQuick = false;
+  await flush();
+  renderTodos(); renderNav();
+  toast('Added to "' + info(n).title + '"');
+}
+
+/* ---------- actions ---------- */
+function newNote(body = '', opts = {}) {
+  if (ST.view === 'trash' || ST.view === 'todos') setView('all');
+  if (ST.terms.length) { q.value = ''; ST.terms = []; }
+  const n = mkNote(body || (ST.view === 'tag' ? '\n\n#' + ST.tag : ''));
+  n.template = n.body;
+  ST.notes.set(n.id, n);
+  if (body) markDirty(n);
+  renderList();
+  if (ST.mode === 'read') { ST.mode = 'edit'; pref.set('mode', 'edit'); }
+  openNote(n.id, { focus: true, ...opts });
+  try { src.setSelectionRange(0, 0); } catch {}
+  return n;
+}
+function openToday() {
+  const d = new Date(), t = ymd(d);
+  const n = live().find(x => info(x).title.startsWith(t));
+  if (n) { if (ST.view === 'todos' || ST.view === 'trash' || (ST.view !== 'all' && !visibleNotes().includes(n))) setView('all'); openNote(n.id, { end: true }); return; }
+  newNote(`# ${t} ${d.toLocaleDateString(undefined, { weekday: 'long' })}\n\n`, { end: true });
+  src.setSelectionRange(src.value.length, src.value.length);
+}
+function openWiki(title) {
+  const n = findByTitle(title);
+  if (n) { if (!visibleNotes().includes(n)) { q.value = ''; ST.terms = []; setView('all'); } openNote(n.id); return; }
+  const m = newNote('# ' + title.trim() + '\n\n', { end: true });
+  src.setSelectionRange(src.value.length, src.value.length);
+  return m;
+}
+async function trashNote(n, undo = true) {
+  n.trashed = Date.now(); n.updated = n.updated || Date.now();
+  markDirty(n); await flush();
+  const arr = visibleNotes();
+  if (ST.cur === n.id) openNote(arr[0] ? arr[0].id : null);
+  renderList(); renderNav();
+  if (undo) toast('Moved to the trash.', { label: 'Undo', fn: () => restoreNote(n) });
+}
+async function restoreNote(n) {
+  n.trashed = 0; markDirty(n); await flush();
+  renderList(); renderNav(); renderEditor();
+  if (ST.view === 'trash') toast('Restored "' + info(n).title + '".');
+  else openNote(n.id);
+}
+async function deleteForever(list, ask = true) {
+  if (!list.length) return;
+  if (ask && !(await askBox(list.length === 1 ? 'Delete this note forever?' : `Delete ${list.length} notes forever?`,
+    'This cannot be undone.' + (ST.store.kind === 'folder' ? ' The files are removed from your notes folder.' : ''), 'Delete forever', true))) return;
+  for (const n of list) { ST.notes.delete(n.id); ST.dirty.delete(n.id); await queue(() => ST.store.remove(n)).catch(e => toast('Could not delete: ' + e.message)); }
+  if (!ST.notes.has(ST.cur)) openNote(visibleNotes()[0]?.id || null);
+  renderList(); renderNav();
+}
+function togglePin() { const n = curNote(); if (!n || n.trashed) return; n.pinned = !n.pinned; markDirty(n); renderEditor(); renderList(); renderNav(); }
+function duplicate() {
+  const n = curNote(); if (!n) return;
+  const lines = n.body.split('\n'), k = Math.max(0, lines.findIndex(l => l.trim()));
+  if (!n.foreign) lines[k] = lines[k] + ' (copy)'; else lines.unshift('# ' + info(n).title + ' (copy)', '');
+  newNote(lines.join('\n'));
+}
+function printNote() {
+  const n = curNote(); if (!n) return;
+  const p = $('#printArea'); p.innerHTML = renderMd(n.body);
+  resolveImages(p).then(() => setTimeout(() => window.print(), 50));
+}
+function downloadMd() { const n = curNote(); if (n) downloadBlob(new Blob([n.body], { type: 'text/markdown' }), fileBase(info(n).title) + '.md'); }
+
+/* ---------- backup, import ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(entries) {   // stored (not compressed) ZIP: notes are small and pictures are compressed already
+  const enc = new TextEncoder(), parts = [], central = [], now = new Date();
+  const dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  let off = 0;
+  for (const e of entries) {
+    const name = enc.encode(e.name), data = typeof e.data === 'string' ? enc.encode(e.data) : e.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+    h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((n, p) => n + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+async function unzip(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e = buf.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('This is not a .zip file.');
+  const count = dv.getUint16(e + 10, true), dec = new TextDecoder(), out = [];
+  let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('The .zip file is damaged.');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+          xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + xl + cl;
+    if (name.endsWith('/')) continue;
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = buf.slice(ds, ds + csize);
+    if (method === 0) out.push({ name, blob: new Blob([raw]) });
+    else if (method === 8 && typeof DecompressionStream === 'function')
+      out.push({ name, blob: await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() });
+  }
+  return out;
+}
+async function buildBackup() {
+  await flush();
+  const entries = [], used = new Set();
+  for (const n of ST.notes.values()) {
+    if (!n.body.trim()) continue;
+    const dir = n.trashed ? '.trash/' : '', base = fileBase(info(n).title);
+    let name = dir + base + '.md';
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = dir + base + ' ' + i + '.md';
+    used.add(name.toLowerCase());
+    entries.push({ name, data: serializeNote({ ...n, foreign: false, id: n.foreign ? uid() : n.id }) });
+  }
+  for (const f of await queue(() => ST.store.files())) entries.push({ name: f.path, data: new Uint8Array(await f.blob.arrayBuffer()) });
+  return makeZip(entries);
+}
+async function backup() {
+  try { downloadBlob(await buildBackup(), `Notes backup ${ymd(new Date())}.zip`); toast('Backup downloaded. Keep it somewhere safe, like a USB stick.'); }
+  catch (e) { toast('Backup failed: ' + e.message); }
+}
+// Adds notes from files. Notes with an id already here are only replaced when the file is newer.
+async function importEntries(ents) {
+  const notesIn = [], attMap = new Map();
+  let added = 0, updated = 0, files = 0;
+  for (const e of ents) {
+    const base = e.name.split('/').pop();
+    if (!base || base.startsWith('._') || e.name.startsWith('__MACOSX/')) continue;
+    if (/\.(md|markdown|txt)$/i.test(base)) notesIn.push(e);
+    else {
+      const p = e.name.startsWith('attachments/') && !e.name.slice(12).includes('/') ? e.name : null;
+      if (p) await queue(() => ST.store.putAt(p, e.blob)); else attMap.set(base.toLowerCase(), await queue(() => ST.store.putFile(safeName(base), e.blob)));
+      if (p) attMap.set(base.toLowerCase(), p);
+      files++;
+    }
+  }
+  for (const e of notesIn) {
+    const text = await e.blob.text(), path = e.name.replace(/^[^/]*\/(?=\.trash\/)/, '');
+    const p = parseNoteFile(text, path.startsWith('.trash/') ? path : e.name.split('/').pop(), Date.now());
+    p.body = p.body.replace(/(!?\[[^\]\n]*\]\()\s*<?([^)\s>]+)>?(\s*\))/g, (all, a, url, c) => {
+      if (/^[a-z][\w+.-]*:/i.test(url) || url.startsWith('attachments/')) return all;
+      const k = fromMdPath(url).split('/').pop().toLowerCase();
+      return attMap.has(k) ? a + mdPath(attMap.get(k)) + c : all;
+    });
+    if (p.foreign) {   // from another app: it becomes a normal note, titled with its file name
+      const name = e.name.split('/').pop().replace(/\.(md|markdown|txt)$/i, '').replace(/\s+[0-9a-f]{32}$/i, '');
+      if (titleOf(p.body).toLowerCase() !== name.toLowerCase()) p.body = '# ' + name + '\n\n' + p.body;
+      p.id = uid(); p.foreign = false; p.extra = [];
+    }
+    p.file = null; p.mtime = 0; p.saved = false;
+    const old = ST.notes.get(p.id);
+    if (old) {
+      if (old.updated >= p.updated || old.body === p.body) continue;
+      Object.assign(old, { body: p.body, updated: p.updated, pinned: p.pinned, trashed: p.trashed });
+      markDirty(old); updated++;
+    } else { ST.notes.set(p.id, p); markDirty(p); added++; }
+  }
+  await flush();
+  return { added, updated, files };
+}
+async function importEnex(text) {
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  if (xml.getElementsByTagName('parsererror').length) throw new Error('This .enex file could not be read.');
+  const kid = (el, tag) => [...el.children].find(c => c.tagName === tag);
+  const enDate = s => { const m = (s || '').match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; };
+  let added = 0;
+  for (const note of xml.getElementsByTagName('note')) {
+    const res = new Map();
+    for (const r of [...note.children].filter(c => c.tagName === 'resource')) {
+      const data = kid(r, 'data'), mime = kid(r, 'mime')?.textContent.trim() || 'application/octet-stream';
+      if (!data) continue;
+      const bytes = Uint8Array.from(atob(data.textContent.replace(/\s+/g, '')), c => c.charCodeAt(0));
+      const attr = kid(r, 'resource-attributes'), fname = (attr && kid(attr, 'file-name')?.textContent.trim()) || ('attachment.' + (mime.split('/')[1] || 'bin').replace(/\W/g, ''));
+      const path = await queue(() => ST.store.putFile(safeName(fname), new Blob([bytes], { type: mime })));
+      res.set(md5(bytes), { path, mime, name: fname });
+    }
+    const html = new DOMParser().parseFromString(kid(note, 'content')?.textContent || '', 'text/html');
+    const title = kid(note, 'title')?.textContent.trim() || 'Untitled';
+    const tags = [...note.children].filter(c => c.tagName === 'tag').map(t => '#' + t.textContent.trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_/-]/gu, '')).filter(t => t.length > 1);
+    const body = '# ' + title + '\n\n' + htmlToMd(html.body, res) + (tags.length ? '\n\n' + tags.join(' ') : '') + '\n';
+    const n = mkNote(body);
+    n.created = enDate(kid(note, 'created')?.textContent) || Date.now();
+    n.updated = enDate(kid(note, 'updated')?.textContent) || n.created;
+    ST.notes.set(n.id, n); markDirty(n); added++;
+  }
+  await flush();
+  return added;
+}
+// Evernote notes are HTML. This turns them into plain Markdown text (no HTML is kept).
+function htmlToMd(root, res = new Map()) {
+  const walk = (n, d) => {
+    if (n.nodeType === 3) return n.textContent.replace(/[ \t\r\n\u00a0]+/g, ' ');
+    if (n.nodeType !== 1) return '';
+    const t = n.tagName.toLowerCase(), kids = (dd = d) => [...n.childNodes].map(c => walk(c, dd)).join('');
+    const wrap = m => { const s = kids(), tr = s.trim(); return tr ? s.replace(tr, m + tr + m) : s; };
+    switch (t) {
+      case 'script': case 'style': case 'head': case 'title': return '';
+      case 'br': return '\n';
+      case 'h1': case 'h2': case 'h3': case 'h4': case 'h5': case 'h6': return '\n\n' + '#'.repeat(+t[1]) + ' ' + kids().trim() + '\n\n';
+      case 'hr': return '\n\n---\n\n';
+      case 'pre': return '\n\n```\n' + n.textContent.replace(/\n$/, '') + '\n```\n\n';
+      case 'blockquote': return '\n\n' + kids().trim().split('\n').map(l => '> ' + l).join('\n') + '\n\n';
+      case 'ul': case 'ol': {
+        let k = 0;
+        return '\n' + [...n.children].filter(c => c.tagName.toLowerCase() === 'li').map(li => {
+          k++;
+          const body = [...li.childNodes].map(c => walk(c, d + 1)).join('').replace(/^\s+|\s+$/g, '').replace(/\n{2,}/g, '\n');
+          return '  '.repeat(d) + (t === 'ol' ? k + '. ' : '- ') + body;
+        }).join('\n') + '\n';
+      }
+      case 'table': {
+        const rows = [...n.querySelectorAll('tr')].map(r => [...r.children].map(c => walk(c, d).trim().replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')));
+        if (!rows.length) return '';
+        const w = Math.max(...rows.map(r => r.length)), line = r => '| ' + Array.from({ length: w }, (_, k) => r[k] || '').join(' | ') + ' |';
+        return '\n\n' + [line(rows[0]), '|' + ' --- |'.repeat(w), ...rows.slice(1).map(line)].join('\n') + '\n\n';
+      }
+      case 'b': case 'strong': return wrap('**');
+      case 'i': case 'em': return wrap('*');
+      case 's': case 'strike': case 'del': return wrap('~~');
+      case 'code': return n.closest('pre') ? n.textContent : wrap('`');
+      case 'a': {
+        const h = n.getAttribute('href') || '', s = kids().trim();
+        return /^(https?:|mailto:)/i.test(h) && s ? `[${s}](${h.replace(/ /g, '%20').replace(/\)/g, '%29')})` : s;
+      }
+      case 'img': { const s = n.getAttribute('src') || ''; return /^https?:/i.test(s) ? ` [picture](${s}) ` : ''; }
+      case 'en-media': {
+        const r = res.get((n.getAttribute('hash') || '').toLowerCase());
+        const md = !r ? '' : r.mime.startsWith('image/') ? `![](${mdPath(r.path)})` : `[${r.name.replace(/[[\]]/g, '')}](${mdPath(r.path)})`;
+        return md + kids();   // the HTML reader may have put the following text inside this tag
+      }
+      case 'en-todo': return (n.getAttribute('checked') === 'true' ? '- [x] ' : '- [ ] ') + kids();
+      case 'en-crypt': return '[encrypted text, not imported]';
+      case 'p': case 'div': case 'section': case 'article': case 'header': case 'footer': case 'body': case 'en-note': case 'li': case 'tr':
+        return '\n' + kids() + '\n';
+      default: return kids();
+    }
+  };
+  let md = walk(root, 0).replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+(?=- \[)/g, '\n').replace(/\n{3,}/g, '\n\n');
+  for (let k = 0; k < 3; k++) md = md.replace(/(\n- \[[ x]\] [^\n]*)\n\n(?=- \[[ x]\] )/g, '$1\n');
+  return md.trim();
+}
+function md5(bytes) {   // RFC 1321; Evernote links pictures to notes by their MD5
+  const K = new Uint32Array(64).map((_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32));
+  const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  const len = bytes.length, nblk = ((len + 8) >>> 6) + 1, w = new Uint32Array(nblk * 16);
+  for (let i = 0; i < len; i++) w[i >> 2] |= bytes[i] << ((i % 4) * 8);
+  w[len >> 2] |= 0x80 << ((len % 4) * 8);
+  w[nblk * 16 - 2] = (len * 8) >>> 0; w[nblk * 16 - 1] = Math.floor(len / 0x20000000);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let o = 0; o < w.length; o += 16) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + w[o + g]) >>> 0;
+      const s = S[(i >> 4) * 4 + (i % 4)];
+      A = D; D = C; C = B;
+      B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  return [a0, b0, c0, d0].map(v => [0, 8, 16, 24].map(s => ((v >>> s) & 255).toString(16).padStart(2, '0')).join('')).join('');
+}
+async function importFiles(files) {
+  let added = 0, updated = 0, pics = 0;
+  try {
+    const loose = [];
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) { const r = await importEntries(await unzip(f)); added += r.added; updated += r.updated; pics += r.files; }
+      else if (/\.enex$/i.test(f.name)) added += await importEnex(await f.text());
+      else if (/\.(md|markdown|txt)$/i.test(f.name)) loose.push({ name: f.name, blob: f });
+    }
+    if (loose.length) { const r = await importEntries(loose); added += r.added; updated += r.updated; }
+  } catch (e) { toast('Import stopped: ' + e.message); }
+  if (ST.view === 'todos' || ST.view === 'trash') setView('all'); else { renderList(); renderNav(); }
+  toast(added || updated ? `Imported ${added} note${added === 1 ? '' : 's'}` + (updated ? `, updated ${updated}` : '') + (pics ? `, ${pics} file${pics === 1 ? '' : 's'}` : '') + '.' : 'Nothing new to import.');
+  return { added, updated };
+}
+
+/* ---------- where notes are kept ---------- */
+async function useStore(store) {
+  dropUrlCache();
+  ST.store = store; ST.notes = new Map(); ST.dirty.clear(); ST.cur = null;
+  let list;
+  try { list = await queue(() => store.loadAll()); }
+  catch (e) {
+    if (store.kind === 'folder') { showReconnect(store.dir, `The notes folder "${store.dir.name}" could not be opened (${e.message}). Choose it again, or pick another folder.`); return false; }
+    throw e;
+  }
+  for (const n of list) ST.notes.set(n.id, n);
+  const cutoff = Date.now() - 30 * 864e5;   // the trash empties itself after 30 days
+  for (const n of [...ST.notes.values()]) if (n.trashed && n.trashed < cutoff) { ST.notes.delete(n.id); queue(() => store.remove(n)).catch(() => {}); }
+  if (!ST.notes.size && !pref.get('welcomed', false)) {
+    const n = mkNote(WELCOME()); ST.notes.set(n.id, n);
+    await queue(() => store.save(n)); n.saved = true;
+  }
+  pref.set('welcomed', true);
+  renderStore();
+  setView(ST.view === 'todos' ? 'todos' : 'all');
+  const last = ST.notes.get(pref.get('last'));
+  if (last && !last.trashed && ST.view !== 'todos') openNote(last.id);
+  clearInterval(ST.pollT);
+  if (store.kind === 'folder') ST.pollT = setInterval(() => { if (document.visibilityState === 'visible') syncFolder(); }, 4000);
+  return true;
+}
+function renderStore() {
+  const s = ST.store, folder = s && s.kind === 'folder';
+  $('#storeBox').classList.toggle('folder', folder);
+  $('#storeLbl').textContent = !s ? '' : folder ? 'Folder: ' + s.label : 'Saved in this browser';
+  $('#storeLbl').title = folder ? 'Every note is a .md file in the folder "' + s.label + '". Click for settings.' : 'Notes are kept in this browser on this computer. Click for settings.';
+}
+async function chooseFolder() {
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'local-notes', mode: 'readwrite', startIn: 'documents' }); }
+  catch (e) { if (e.name !== 'AbortError') toast('Could not open the folder: ' + e.message); return; }
+  await switchToFolder(dir);
+}
+async function switchToFolder(dir) {
+  await flush();
+  const from = ST.store, fs = new FolderStore(dir);
+  let copied = 0, total = 0;
+  try {
+    const there = new Set((await fs.loadAll()).map(n => n.id));
+    if (from && from.kind !== 'folder') {
+      for (const f of await from.files()) await fs.putAt(f.path, f.blob);
+      for (const n of ST.notes.values()) {
+        if (!n.body.trim()) continue;
+        total++;
+        if (there.has(n.id)) { copied++; continue; }
+        await fs.save({ ...n, foreign: false, file: null }); copied++;
+      }
+    }
+  } catch (e) { toast('Could not use that folder: ' + e.message); return false; }
+  await metaPut('folder', dir).catch(() => {});
+  pref.set('storage', 'folder');
+  if (from && from.kind === 'browser' && copied === total) await from.clear().catch(() => {});   // they live in the folder now
+  await useStore(fs);
+  toast(copied ? `Moved ${copied} note${copied === 1 ? '' : 's'} into the folder "${dir.name}".` : `Notes are now kept in the folder "${dir.name}".`);
+  renderSettings();
+  return true;
+}
+async function switchToBrowser(copy = true) {
+  await flush();
+  const to = ST.db ? new BrowserStore(ST.db) : new LocalStore();
+  if (copy && ST.store && ST.store.kind === 'folder') {
+    try {
+      for (const f of await ST.store.files()) await to.putAt(f.path, f.blob);
+      for (const n of ST.notes.values()) if (n.body.trim()) await to.save({ ...n, foreign: false });
+    } catch (e) { toast('Could not copy the notes: ' + e.message); return false; }
+  }
+  pref.set('storage', 'browser');
+  await metaDel('folder').catch(() => {});
+  await useStore(to);
+  renderSettings();
+  toast('Notes are now kept in this browser. The files in the folder were not touched.');
+  return true;
+}
+function showReconnect(dir, text) {
+  ST.pending = dir;
+  $('#rcName').textContent = dir.name;
+  if (text) $('#rcText').textContent = text;
+  $('#rcOpen').hidden = !!text;
+  $('#reconnect').hidden = false;
+}
+async function syncFolder() {
+  if (!ST.store || ST.store.kind !== 'folder' || ST.syncing) return;
+  ST.syncing = true;
+  try {
+    const { changed, gone } = await queue(() => ST.store.poll(ST.notes));
+    const goneIds = new Set(gone.map(g => g.id));
+    let touched = false;
+    for (const { p, n } of changed) {
+      const t = n || gone.find(g => g.id === p.id);   // n is missing when the file was renamed in another app
+      if (t && ST.dirty.has(t.id)) continue;
+      if (t) { goneIds.delete(t.id); const { id } = t; Object.assign(t, p, { id }); }
+      else { if (ST.notes.has(p.id)) p.id = uid(); ST.notes.set(p.id, p); }
+      touched = true;
+    }
+    for (const g of gone) if (goneIds.has(g.id) && !ST.dirty.has(g.id)) { ST.notes.delete(g.id); touched = true; }
+    if (touched) {
+      renderNav();
+      if (ST.view === 'todos') renderTodos(); else renderList();
+      if (!ST.notes.has(ST.cur)) openNote(ST.view === 'todos' ? null : visibleNotes()[0]?.id || null); else renderEditor();
+    }
+  } catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { clearInterval(ST.pollT); showReconnect(ST.store.dir); }
+  } finally { ST.syncing = false; }
+}
+
+/* ---------- dialogs, menus, toasts ---------- */
+function toast(msg, action) {
+  const t = $('#toast');
+  t.textContent = ''; const s = document.createElement('span'); s.textContent = msg; t.append(s);
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { t.hidden = true; action.fn(); }; t.append(b); }
+  t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => { t.hidden = true; }, action ? 7000 : 3500);
+}
+function askBox(title, text, yes = 'OK', danger = false) {
+  const d = $('#askDlg');
+  $('#askTitle').textContent = title; $('#askText').textContent = text;
+  $('#askYes').textContent = yes; $('#askYes').className = danger ? 'primary danger' : 'primary';
+  if (danger) $('#askYes').style.background = 'var(--danger)', $('#askYes').style.borderColor = 'var(--danger)', $('#askYes').style.color = '#fff';
+  else $('#askYes').style.cssText = '';
+  d.returnValue = '';
+  d.showModal();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'yes'), { once: true }));
+}
+function hideMenu() { $('#moreMenu').hidden = true; }
+function renderSettings() {
+  const s = ST.store, folder = s && s.kind === 'folder';
+  $('#stWhere').innerHTML = folder ? `In the folder <b>${esc(s.label)}</b>, one Markdown (.md) file per note.` : s && s.limited ? '<b>In this browser</b> (limited: pictures are not kept)' : '<b>In this browser</b> on this computer';
+  $('#stHelp').textContent = folder
+    ? 'You can back the folder up, keep it on your own sync drive, or open the notes in any text editor. Changes made there show up here.'
+    : HAS_FOLDERS ? 'Clearing this browser\'s site data would delete them, so download a backup now and then, or keep notes in a folder: each note becomes a file you can see and back up.'
+      : 'This browser cannot save notes to a folder (Chrome and Edge can). Clearing the browser\'s site data would delete your notes, so download a backup now and then.';
+  $('#stFolder').hidden = !HAS_FOLDERS || !ST.db;
+  $('#stFolder').textContent = folder ? 'Use a different folder…' : 'Keep notes in a folder…';
+  $('#stBrowser').hidden = !folder;
+  const th = pref.get('theme', 'system'), sz = String(pref.get('size', 15));
+  for (const b of $$('#stTheme button')) b.classList.toggle('on', b.dataset.v === th);
+  for (const b of $$('#stSize button')) b.classList.toggle('on', b.dataset.v === sz);
+  $('#stSpell').checked = pref.get('spell', true);
+  $('#stMono').checked = pref.get('mono', false);
+  $('#stVer').textContent = 'Local Notes ' + VERSION + ' · MIT licence · github.com/Naga15/local-notes';
+}
+const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyLook() {
+  const th = pref.get('theme', 'system'), dark = th === 'dark' || (th === 'system' && darkMQ && darkMQ.matches);
+  document.body.classList.toggle('dark', dark);
+  $('#themeBtn').classList.toggle('on', dark);
+  $('#themeBtn').title = dark ? 'Light mode' : 'Dark mode';
+  document.documentElement.style.setProperty('--edfs', pref.get('size', 15) + 'px');
+  src.spellcheck = pref.get('spell', true);
+  document.body.classList.toggle('mono', pref.get('mono', false));
+}
+function setTheme(t) { pref.set('theme', t); applyLook(); renderSettings(); }
+
+const WELCOME = () => `# Welcome to Local Notes
+
+Everything you write here stays on this computer. Notes are never uploaded: this page blocks every internet connection.
+
+## The basics
+- The **first line** is the title. Notes save themselves as you type.
+- Use the buttons above, or plain Markdown: **bold**, *italic*, ~~crossed out~~, ==highlighted==, \`code\`, > quotes, lists and tables.
+- Tag a note by writing a word after #, like \`#ideas\` or \`#home\`, then find it under Tags on the left.
+- Link notes by writing the other note's title in double brackets, like [[Trip ideas]]. In Read view, click the link to open the note, or to start it.
+- Paste or drop pictures straight into a note.
+- **Write**, **Both** and **Read** at the top switch between writing and reading (Ctrl+E).
+
+## To-dos
+- [ ] Tick this box in Read view, or press Ctrl+Enter on the line while writing
+- [ ] Open the To-dos page on the left: it collects to-dos from every note due:${ymd(today())}
+- [ ] Water the plants every:week due:${ymd(addDays(today(), 2))}
+- [x] Open Local Notes for the first time
+
+## Keeping notes safe
+Notes are kept in this browser to begin with. In **Settings** (the gear at the bottom left) you can keep them in a folder instead, one file per note, and download a backup.
+
+Ctrl+K searches, Alt+N starts a new note, Alt+T opens To-dos.
+`;
+
+/* ---------- events ---------- */
+src.addEventListener('input', () => {
+  const n = curNote(); if (!n || n.trashed) return;
+  n.body = src.value; n.updated = Date.now();
+  markDirty(n); listSoon(); renderFoot();
+  if (ST.mode === 'split') { clearTimeout(prevT); prevT = setTimeout(renderPreview, 120); }
+});
+src.addEventListener('keydown', onEditorKey);
+src.addEventListener('scroll', () => {
+  if (ST.mode !== 'split') return;
+  const r = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight);
+  view.scrollTop = r * (view.scrollHeight - view.clientHeight);
+});
+src.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); attachFiles(files); }
+});
+view.addEventListener('click', e => {
+  const n = curNote(); if (!n) return;
+  const cb = e.target.closest('input[type=checkbox][data-line]');
+  if (cb) { if (n.trashed) { e.preventDefault(); return; } const r = toggleTask(n, +cb.dataset.line); if (r && r.next) toast('Done. Next time: ' + dueLabel(r.next) + '.'); listSoon(); return; }
+  const a = e.target.closest('a'); if (!a) return;
+  if (a.dataset.tag) { e.preventDefault(); q.value = ''; ST.terms = []; setView('tag', a.dataset.tag); }
+  else if (a.dataset.wiki) { e.preventDefault(); openWiki(a.dataset.wiki); }
+  else if (a.dataset.att) { e.preventDefault(); openAttachment(a.dataset.att); }
+});
+$('#list').addEventListener('click', e => { const it = e.target.closest('.item'); if (it) openNote(it.dataset.id, { find: true }); });
+$('#list').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+  e.preventDefault();
+  const arr = visibleNotes(), i = arr.findIndex(n => n.id === ST.cur);
+  if (e.key === 'Enter') { if (ST.mode !== 'read') src.focus(); return; }
+  const j = Math.max(0, Math.min(arr.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+  if (arr[j]) { openNote(arr[j].id); $(`#list .item[data-id="${CSS.escape(arr[j].id)}"]`)?.scrollIntoView({ block: 'nearest' }); }
+});
+$('#nav').addEventListener('click', e => {
+  const b = e.target.closest('.nv'); if (!b) return;
+  if (b.dataset.act === 'today') return openToday();
+  if (q.value) { q.value = ''; ST.terms = []; }
+  if (b.dataset.tag) setView('tag', b.dataset.tag); else setView(b.dataset.view);
+});
+q.addEventListener('input', () => {
+  ST.terms = parseQuery(q.value);
+  if (ST.view === 'todos') setView('all'); else { renderList(); const arr = visibleNotes(); if (arr.length && !arr.some(n => n.id === ST.cur)) openNote(arr[0].id, { find: true }); }
+});
+q.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { q.value = ''; ST.terms = []; renderList(); }
+  if (e.key === 'Enter') { const arr = visibleNotes(); if (arr[0]) openNote(arr[0].id, { find: true }); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); $('#list').focus(); }
+});
+$('#sortSel').addEventListener('change', e => { ST.sort = e.target.value; pref.set('sort', ST.sort); renderList(); });
+$('#newBtn').onclick = () => newNote();
+$('#noNoteNew').onclick = () => newNote();
+$('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+$('#fmt').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });   // keep the text selection
+$('#fmt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) format(b.dataset.f); });
+$('#pinBtn').onclick = togglePin;
+$('#moreBtn').onclick = e => {
+  const m = $('#moreMenu'), r = e.currentTarget.getBoundingClientRect(), pr = $('#ed').getBoundingClientRect();
+  m.hidden = !m.hidden; m.style.top = (r.bottom - pr.top + 4) + 'px'; m.style.right = (pr.right - r.right) + 'px';
+  e.stopPropagation();
+};
+$('#moreMenu').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  hideMenu();
+  ({ md: downloadMd, print: printNote, dup: duplicate, trash: () => curNote() && trashNote(curNote()) })[b.dataset.m]();
+});
+document.addEventListener('click', e => { if (!e.target.closest('#moreMenu')) hideMenu(); });
+$('#restoreBtn').onclick = () => curNote() && restoreNote(curNote());
+$('#purgeBtn').onclick = () => curNote() && deleteForever([curNote()]);
+$('#emptyTrash').onclick = () => deleteForever([...ST.notes.values()].filter(n => n.trashed));
+$('#attachIn').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) attachFiles(f); };
+$('#importIn').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importFiles(f); };
+$('#taskForm').addEventListener('submit', e => { e.preventDefault(); addQuick(); });
+$('#taskIn').addEventListener('input', updateHint);
+$('#taskDue').addEventListener('input', updateHint);
+$('#taskHint').addEventListener('click', e => {
+  if (e.target.id === 'hintRaw') { ST.rawQuick = true; updateHint(); $('#taskIn').focus(); }
+  if (e.target.id === 'hintUse') { ST.rawQuick = false; updateHint(); $('#taskIn').focus(); }
+});
+$('#taskFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.taskFilter = b.dataset.tf; renderTodos(); } });
+$('#taskList').addEventListener('click', e => {
+  const row = e.target.closest('.trow'); if (!row) return;
+  const n = ST.notes.get(row.dataset.id); if (!n) return;
+  if (e.target.matches('input[type=checkbox]')) {
+    const r = toggleTask(n, +row.dataset.line);
+    flush(); renderTodos(); renderNav();
+    if (r && r.next) toast('Done. Next time: ' + dueLabel(r.next) + '.');
+    else if (r && !e.target.checked === false) toast('Done.', { label: 'Undo', fn: () => { toggleTask(n, +row.dataset.line); flush(); renderTodos(); renderNav(); } });
+    return;
+  }
+  if (e.target.closest('a[href]') && !e.target.closest('a.tag')) return;
+  setView('all'); openNote(n.id, { line: +row.dataset.line });
+});
+$('#setBtn').onclick = () => { renderSettings(); $('#setDlg').showModal(); };
+$('#storeLbl').onclick = () => { renderSettings(); $('#setDlg').showModal(); };
+$('#themeBtn').onclick = () => setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
+$('#stTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.v); });
+$('#stSize').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pref.set('size', +b.dataset.v); applyLook(); renderSettings(); } });
+$('#stSpell').onchange = e => { pref.set('spell', e.target.checked); applyLook(); };
+$('#stMono').onchange = e => { pref.set('mono', e.target.checked); applyLook(); };
+$('#stFolder').onclick = () => chooseFolder();
+$('#stBrowser').onclick = async () => {
+  if (await askBox('Keep notes in this browser?', 'Your notes are copied from the folder into this browser, and kept here from now on. The files in the folder stay where they are.', 'Copy and switch')) switchToBrowser(true);
+};
+$('#stBackup').onclick = backup;
+$('#stImport').onclick = () => $('#importIn').click();
+$('#rcOpen').onclick = async () => {
+  try {
+    if (await ST.pending.requestPermission({ mode: 'readwrite' }) === 'granted') { $('#reconnect').hidden = true; await useStore(new FolderStore(ST.pending)); }
+  } catch (e) { toast('The folder could not be opened: ' + e.message); }
+};
+$('#rcPick').onclick = async () => {
+  let dir; try { dir = await window.showDirectoryPicker({ id: 'local-notes', mode: 'readwrite', startIn: 'documents' }); } catch { return; }
+  await metaPut('folder', dir).catch(() => {});
+  $('#reconnect').hidden = true;
+  await useStore(new FolderStore(dir));
+};
+$('#rcBrowser').onclick = async () => { $('#reconnect').hidden = true; pref.set('storage', 'browser'); await useStore(ST.db ? new BrowserStore(ST.db) : new LocalStore()); };
+if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', applyLook);
+
+document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && !e.altKey && k === 'k') { e.preventDefault(); q.focus(); q.select(); }
+  else if (e.altKey && !mod && e.code === 'KeyN') { e.preventDefault(); newNote(); }
+  else if (e.altKey && !mod && e.code === 'KeyT') { e.preventDefault(); setView('todos'); $('#taskIn').focus(); }
+  else if (mod && !e.shiftKey && k === 'e' && curNote() && ST.view !== 'todos') { e.preventDefault(); setMode({ edit: 'split', split: 'read', read: 'edit' }[ST.mode]); }
+  else if (mod && !e.shiftKey && k === 's') { e.preventDefault(); flush().then(() => toast('Saved. Notes also save themselves as you type.')); }
+  else if (mod && !e.shiftKey && k === 'p' && curNote() && ST.view !== 'todos') { e.preventDefault(); printNote(); }
+  else if (e.key === '/' && !mod && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); }
+});
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; $('#dropHint').hidden = false; } });
+document.addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $('#dropHint').hidden = true; } });
+document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $('#dropHint').hidden = true;
+  const files = [...e.dataTransfer.files], imp = files.filter(f => /\.(md|markdown|txt|zip|enex)$/i.test(f.name)), rest = files.filter(f => !imp.includes(f));
+  if (imp.length) importFiles(imp);
+  if (rest.length) attachFiles(rest);
+});
+window.addEventListener('focus', () => syncFolder());
+window.addEventListener('pagehide', () => flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else syncFolder(); });
+window.addEventListener('beforeunload', e => { if (ST.dirty.size) { flush(); e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- start ---------- */
+async function boot() {
+  applyLook();
+  ST.db = await idbOpen().catch(() => null);
+  if (ST.db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('BroadcastChannel' in window) {   // another window of Local Notes saved something
+    ST.bc = new BroadcastChannel('local-notes-' + DB_NAME);
+    ST.bc.onmessage = async ({ data }) => {
+      if (!ST.store || ST.store.kind !== 'browser' || !data || !data.ids) return;
+      for (const id of data.ids) {
+        if (ST.dirty.has(id)) continue;
+        const rec = await ST.store.get(id);
+        if (rec) { const n = ST.notes.get(id); if (n) Object.assign(n, rec); else ST.notes.set(id, { extra: [], foreign: false, ...rec, saved: true }); }
+      }
+      renderNav(); if (ST.view === 'todos') renderTodos(); else { renderList(); renderEditor(); }
+    };
+  }
+  if (pref.get('storage', 'browser') === 'folder' && ST.db && HAS_FOLDERS) {
+    const h = await metaGet('folder').catch(() => null);
+    if (h) {
+      let perm = 'prompt';
+      try { perm = await h.queryPermission({ mode: 'readwrite' }); } catch {}
+      if (perm === 'granted') return useStore(new FolderStore(h));
+      showReconnect(h);
+      return false;
+    }
+  }
+  return useStore(ST.db ? new BrowserStore(ST.db) : new LocalStore());
+}
+
+/* ---------- built-in self-test: open index.html?selftest=1 ---------- */
+async function selftest() {
+  const pre = document.createElement('pre'); pre.id = 'selftest'; pre.textContent = 'SELFTEST running…'; document.body.prepend(pre);
+  const log = [], ok = (name, pass, extra) => { log.push((pass ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); pre.textContent = 'SELFTEST running… ' + log.length + '\n' + log.join('\n'); };
+  const t0 = performance.now(), enc = new TextEncoder(), T = ymd(today());
+  const type = text => { src.focus(); src.value = text; src.dispatchEvent(new Event('input', { bubbles: true })); };
+  const key = (el, k, o = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const search = s => { q.value = s; q.dispatchEvent(new Event('input')); };
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PREF)) localStorage.removeItem(k);
+    await new Promise(r => { const d = indexedDB.deleteDatabase(DB_NAME); d.onsuccess = d.onerror = d.onblocked = () => r(); });
+    await boot();
+    ok('opens with storage in this browser', ST.store && ST.store.kind === 'browser' && !ST.store.limited, ST.store && ST.store.constructor.name);
+    ok('welcome note on first start', ST.notes.size === 1 && info([...ST.notes.values()][0]).title === 'Welcome to Local Notes');
+
+    const d = document.createElement('div');
+    d.innerHTML = renderMd('# Title\n\nSome **bold** and *it* <script>alert(1)<\/script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) [ok](https://example.org)\n\n- [ ] one\n    - [x] two\n- plain\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n```\n**not bold** #nottag\n```\n\n> quote #tag1\n\n[[Other note]] ==hi== ~~old~~ ![p](https://example.org/a.png) ![q](data:text/html;base64,PHNjcmlwdD4=)');
+    ok('markdown: heading, bold, italic', d.querySelector('h1')?.textContent === 'Title' && d.querySelector('strong')?.textContent === 'bold' && d.querySelector('em')?.textContent === 'it');
+    ok('markdown: HTML in notes stays text', !d.querySelector('script') && !d.querySelector('img[src=x]') && d.textContent.includes('<script>alert(1)<\/script>') && d.textContent.includes('onerror'));
+    ok('markdown: only safe links', ![...d.querySelectorAll('a')].some(a => /^(javascript|data):/i.test(a.getAttribute('href') || '')) && d.querySelector('a[href="https://example.org"]')?.target === '_blank' && !d.querySelector('img[src^="https"]') && !d.querySelector('img[src^="data:text"]'));
+    ok('markdown: nested to-do list with line numbers', d.querySelectorAll('li.task').length === 2 && !!d.querySelector('li.task ul li.task.done input:checked') && d.querySelector('li.task input').dataset.line === '4');
+    ok('markdown: table with alignment', d.querySelectorAll('table td').length === 2 && d.querySelector('td:last-child').style.textAlign === 'right');
+    ok('markdown: code block left alone', d.querySelector('pre code')?.textContent === '**not bold** #nottag');
+    ok('markdown: tags, note links, highlight, strike', d.querySelector('a.tag')?.dataset.tag === 'tag1' && d.querySelector('a.wiki.missing')?.dataset.wiki === 'Other note' && d.querySelector('mark')?.textContent === 'hi' && d.querySelector('del')?.textContent === 'old');
+    ok('titles', titleOf('\n\n## My *plan*\nbody') === 'My plan' && titleOf('') === 'Untitled' && titleOf('- [ ] Buy milk') === 'Buy milk' && titleOf('[[Trip]] ideas') === 'Trip ideas');
+    ok('safe file names', fileBase('a/b:c*?"<>|') === 'a b c' && fileBase('con') === '_con' && fileBase('...') === 'Untitled' && fileBase('Plan. ') === 'Plan');
+    const fmN = { id: 'nabc12', body: '# Hi\ntext\n', created: 1700000000000, updated: 1700000500000, pinned: true, trashed: 0, extra: ['tags: [a, b]'], foreign: false };
+    const back = parseNoteFile(serializeNote(fmN), 'Hi.md', 1700000500000);
+    ok('note file header round trip', back.id === 'nabc12' && back.body === fmN.body && back.pinned && back.created === fmN.created && back.updated === fmN.updated && back.extra[0] === 'tags: [a, b]' && !back.foreign);
+    const fr = parseNoteFile('Plain text\r\nfrom another app', 'Ideas.md', 5);
+    ok('files from other apps keep their name and stay untouched', fr.foreign && noteTitle(fr) === 'Ideas' && serializeNote(fr) === 'Plain text\nfrom another app');
+    ok('MD5 and CRC-32', md5(new Uint8Array()) === 'd41d8cd98f00b204e9800998ecf8427e' && md5(enc.encode('The quick brown fox jumps over the lazy dog')) === '9e107d9d372bb6826bd81d3542a419d6'
+      && md5(enc.encode('12345678901234567890123456789012345678901234567890123456789012345678901234567890')) === '57edf4a22be3c955ac49da2e2107b67a' && crc32(enc.encode('123456789')) === 0xCBF43926);
+
+    newNote();
+    ok('new note opens ready to type', document.activeElement === src && src.value === '' && !!curNote());
+    type(`Shopping list\n- [ ] Milk due:${T}\n- [ ] Bread every:week\n#home`);
+    await flush();
+    const sid = ST.cur, rec = await ST.store.get(sid);
+    ok('a note saves itself', !!rec && rec.body.startsWith('Shopping list'));
+    renderList(); renderNav();
+    const first = $('#list .item');
+    ok('note list: newest first, with tag and to-do count', first?.dataset.id === sid && first.querySelector('.t').textContent === 'Shopping list' && first.textContent.includes('0/2') && first.textContent.includes('#home'));
+    const atBread = src.value.indexOf('\n#home');
+    src.focus(); src.setSelectionRange(atBread, atBread); key(src, 'Enter');
+    ok('Enter continues a to-do list', src.value.includes('every:week\n- [ ] \n#home'), JSON.stringify(src.value.slice(-30)));
+    key(src, 'Enter');
+    ok('Enter on an empty item ends the list', src.value.includes('every:week\n\n#home'), JSON.stringify(src.value.slice(-30)));
+    const p1 = src.value.indexOf('Shopping'); src.setSelectionRange(p1, p1 + 8); key(src, 'b', { ctrlKey: true });
+    ok('Ctrl+B makes text bold', src.value.startsWith('**Shopping** list'));
+    key(src, 'b', { ctrlKey: true });
+    ok('Ctrl+B again takes it away', src.value.startsWith('Shopping list'));
+    const lm = src.value.indexOf('Milk'); src.setSelectionRange(lm, lm); key(src, 'Enter', { ctrlKey: true });
+    ok('Ctrl+Enter ticks the to-do on the line', src.value.includes('- [x] Milk'));
+    key(src, 'Enter', { ctrlKey: true });
+    await flush();
+
+    ok('tags', $$('#tagList .nv').some(x => x.dataset.tag === 'home'));
+    search('bread');
+    ok('search finds words and marks them', visibleNotes().length === 1 && $('#list mark')?.textContent.toLowerCase() === 'bread');
+    search('#home'); const byTag = visibleNotes().length;
+    search('zzqx'); const none = visibleNotes().length;
+    search('"shopping list"'); const phrase = visibleNotes().length;
+    search('');
+    ok('search by #tag and "phrase"', byTag === 1 && none === 0 && phrase === 1 && $('#list .empty') === null);
+
+    setView('todos');
+    const rowOf = word => $$('#taskList .trow').find(r => r.dataset.id === sid && r.textContent.includes(word));
+    ok('To-dos page collects to-dos from every note', !!rowOf('Milk') && !!rowOf('Bread') && $$('#taskList h3.g').some(h => h.textContent.startsWith('Today')));
+    rowOf('Bread').querySelector('input').click(); await flush();
+    const wk = ymd(addDays(today(), 7));
+    ok('ticking a repeating to-do moves it to its next date', ST.notes.get(sid).body.includes('- [ ] Bread every:week due:' + wk), ST.notes.get(sid).body);
+    rowOf('Milk').querySelector('input').click(); await flush();
+    ok('ticking a to-do writes [x] into the note', ST.notes.get(sid).body.includes('- [x] Milk'));
+    ST.taskFilter = 'done'; renderTodos();
+    ok('Done list', !!rowOf('Milk') && !rowOf('Bread'));
+    ST.taskFilter = 'open'; renderTodos();
+    const tom = ymd(addDays(today(), 1)), qp = parseQuick('Pay rent tomorrow every month');
+    const fri = parseQuick('Dentist on friday').due, wdF = parseYmd(fri), sun = parseQuick('buy sun cream');
+    ok('quick add reads dates from the words', qp.text === 'Pay rent' && qp.due === tom && qp.every === 'month' && wdF.getDay() === 5 && wdF > today() && (wdF - today()) / 864e5 <= 7
+      && parseQuick('Call mom in 3 days').due === ymd(addDays(today(), 3)) && sun.due === null && sun.text === 'buy sun cream' && parseQuick('Gym every monday').every === 'week'
+      && parseQuick('Taxes 2027-04-15').due === '2027-04-15');
+    $('#taskIn').value = 'Pay rent tomorrow every month'; updateHint();
+    ok('quick add shows what it understood', $('#taskHint').textContent.includes('Tomorrow') && $('#taskHint').textContent.includes('every month'));
+    await addQuick();
+    const inbox = findByTitle('To-dos');
+    ok('quick add goes into the "To-dos" note', !!inbox && inbox.body.includes(`- [ ] Pay rent due:${tom} every:month`) && !!(await ST.store.get(inbox.id)));
+    ok('sidebar counts to-dos due today', $('#cTodo').classList.contains('hot'));
+
+    setView('all'); openNote(sid); setMode('read');
+    const cbx = $$('#view li.task input').find(x => x.parentElement.textContent.includes('Milk'));
+    cbx.click(); await flush();
+    ok('ticking a box in Read view', ST.notes.get(sid).body.includes('- [ ] Milk'));
+    setMode('edit');
+    $('#pinBtn').click(); await flush();
+    const other = newNote(); type('Another note\nhello'); await flush();
+    renderList();
+    ok('pinned notes stay on top', $('#list .item').dataset.id === sid && (await ST.store.get(sid)).pinned === true);
+    openNote(sid); $('#pinBtn').click();
+
+    await trashNote(ST.notes.get(other.id), false);
+    ok('move to trash', !!ST.notes.get(other.id).trashed && !visibleNotes().some(n => n.id === other.id) && !!(await ST.store.get(other.id)).trashed);
+    setView('trash');
+    ok('trash lists it', visibleNotes().length === 1 && !$('#trashBar').hidden);
+    await restoreNote(ST.notes.get(other.id));
+    ok('restore from trash', !ST.notes.get(other.id).trashed);
+    await deleteForever([ST.notes.get(other.id)], false);
+    ok('delete forever', !ST.notes.has(other.id) && !(await ST.store.get(other.id)));
+    setView('all');
+    newNote(); type(''); openNote(sid);
+    ok('an empty new note is not kept', ![...ST.notes.values()].some(n => !n.body.trim()));
+
+    const png = await new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); c.toBlob(r, 'image/png'); });
+    const pic = newNote(); type('Picture note\n'); src.setSelectionRange(src.value.length, src.value.length);
+    await attachFiles([new File([png], 'my dot.png', { type: 'image/png' })]);
+    await flush();
+    ok('pictures are stored with the note', pic.body.includes('![](attachments/my%20dot.png)') && !!(await ST.store.getFile('attachments/my dot.png')));
+    setMode('read'); await resolveImages(view); await new Promise(r => setTimeout(r, 50));
+    ok('pictures show in Read view', ($('#view img')?.src || '').startsWith('blob:'));
+    setMode('edit');
+
+    view.innerHTML = renderMd('[[Trip plan]]'); view.querySelector('a.wiki').click();
+    ok('clicking a link to a missing note starts it', curNote().body.startsWith('# Trip plan'));
+    type('# Trip plan\n\nPack'); await flush();
+    openNote(sid); view.innerHTML = renderMd('[[trip PLAN]]'); view.querySelector('a.wiki').click();
+    ok('note links open the note', info(curNote()).title === 'Trip plan');
+
+    const before = live().filter(n => n.body.trim()).length;
+    const zip = await buildBackup(), ents = await unzip(zip), names = ents.map(e => e.name);
+    ok('backup has every note and picture', names.includes('Shopping list.md') && names.includes('attachments/my dot.png') && ents.filter(e => e.name.endsWith('.md')).length === before, names.join(', '));
+    const r0 = await importEntries(ents);
+    ok('importing the same backup adds nothing twice', r0.added === 0 && r0.updated === 0);
+    const shopId = sid, saved = ST.notes.get(shopId).body;
+    await deleteForever([ST.notes.get(shopId)], false);
+    const r1 = await importEntries(ents);
+    ok('a backup brings back a deleted note', r1.added === 1 && ST.notes.get(shopId)?.body === saved);
+    const r2 = await importFiles([new File(['Notes from elsewhere\nline two'], 'Elsewhere 0123456789abcdef0123456789abcdef.md'), new File(['just text'], 'Loose.txt')]);
+    ok('import .md and .txt files', r2.added === 2 && !!findByTitle('Elsewhere') && !!findByTitle('Loose'));
+
+    const img = new Uint8Array(await png.arrayBuffer()), b64 = btoa(String.fromCharCode(...img)), hash = md5(img);
+    const enex = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export3.dtd"><en-export><note><title>Beach trip</title><content><![CDATA[<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd"><en-note><div><b>Pack</b> early &amp; light</div><div><en-todo checked="false"/>Passport</div><div><en-todo checked="true"/>Tickets</div><ul><li>Towels</li><li>Hats<ul><li>Sun hat</li></ul></li></ul><div><en-media hash="${hash}" type="image/png"/></div><div><a href="https://example.org/x">map</a></div></en-note>]]></content><created>20240105T101500Z</created><updated>20240106T090000Z</updated><tag>travel</tag><tag>summer plans</tag><resource><data encoding="base64">${b64}</data><mime>image/png</mime><resource-attributes><file-name>map.png</file-name></resource-attributes></resource></note></en-export>`;
+    const nE = await importEnex(enex), en = findByTitle('Beach trip');
+    ok('Evernote import: text, to-dos, lists, tags', nE === 1 && !!en && en.body.includes('**Pack** early & light') && en.body.includes('- [ ] Passport\n- [x] Tickets') && en.body.includes('- Towels') && en.body.includes('  - Sun hat') && en.body.includes('#travel #summer-plans') && en.body.includes('[map](https://example.org/x)'), en && JSON.stringify(en.body));
+    ok('Evernote import: pictures and dates', !!en && en.body.includes('![](attachments/map.png)') && !!(await ST.store.getFile('attachments/map.png')) && en.created === Date.UTC(2024, 0, 5, 10, 15));
+
+    let folderDone = false;
+    try {
+      const root = navigator.storage && navigator.storage.getDirectory ? await navigator.storage.getDirectory() : null;
+      if (!root) throw new Error('no private folder storage');
+      try { await root.removeEntry('selftest-notes', { recursive: true }); } catch {}
+      const dir = await root.getDirectoryHandle('selftest-notes', { create: true });
+      const probe = await dir.getFileHandle('probe.txt', { create: true });
+      if (typeof probe.createWritable !== 'function') throw new Error('no createWritable');
+      await dir.removeEntry('probe.txt');
+      folderDone = true;
+      const count = live().filter(n => n.body.trim()).length + [...ST.notes.values()].filter(n => n.trashed).length;
+      await switchToFolder(dir);
+      const list = async (d = dir) => { const o = []; for await (const [k] of d.entries()) o.push(k); return o.sort(); };
+      const top = await list();
+      ok('folder: every note becomes a .md file', ST.store.kind === 'folder' && top.includes('Shopping list.md') && top.includes('Beach trip.md') && top.filter(x => x.endsWith('.md')).length === count, top.join(', '));
+      ok('folder: pictures go in "attachments"', (await list(await dir.getDirectoryHandle('attachments'))).includes('my dot.png'));
+      ok('folder: the browser copy is cleared', (await new BrowserStore(ST.db).loadAll()).length === 0);
+      const sh = findByTitle('Shopping list');
+      const fileText = await (await (await dir.getFileHandle('Shopping list.md')).getFile()).text();
+      ok('folder: files are plain Markdown with a short header', fileText.startsWith('---\nid: ' + sh.id + '\ncreated: ') && fileText.includes('\n---\nShopping list\n'));
+      openNote(sh.id); type(src.value.replace('Shopping list', 'Groceries')); await flush();
+      let names2 = await list();
+      ok('folder: changing the title renames the file', names2.includes('Groceries.md') && !names2.includes('Shopping list.md'));
+      type(src.value.replace('Groceries', 'groceries')); await flush();
+      names2 = await list();
+      ok('folder: a letter-case-only change keeps the file', names2.some(x => x.toLowerCase() === 'groceries.md') && (await ST.store.loadAll()).some(n => n.id === sh.id && n.body.startsWith('groceries')));
+      await trashNote(sh, false);
+      ok('folder: trash is the ".trash" folder', (await list(await dir.getDirectoryHandle('.trash'))).some(x => x.toLowerCase() === 'groceries.md') && !(await list()).some(x => x.toLowerCase() === 'groceries.md'));
+      await restoreNote(sh);
+      ok('folder: restore moves it back', (await list()).some(x => x.toLowerCase() === 'groceries.md'));
+      const w = await (await dir.getFileHandle('From another app.md', { create: true })).createWritable(); await w.write('Written in another editor\n- [ ] Outside task'); await w.close();
+      await syncFolder();
+      const ext = findByTitle('From another app');
+      ok('folder: notes added in another app show up', !!ext && ext.foreign && allTasks().some(t => t.text === 'Outside task'));
+      openNote(ext.id); type(src.value + '\nmore'); await flush();
+      const extText = await (await (await dir.getFileHandle('From another app.md')).getFile()).text();
+      ok('folder: their files keep their name and get no header', extText === 'Written in another editor\n- [ ] Outside task\nmore' && (await list()).includes('From another app.md'));
+      const w2 = await (await dir.getFileHandle('Beach trip.md')).createWritable(); const bt = findByTitle('Beach trip');
+      await w2.write(serializeNote({ ...bt, body: bt.body + '\nAdded outside', updated: Date.now() })); await w2.close();
+      await new Promise(r => setTimeout(r, 30)); await syncFolder();
+      ok('folder: changes made outside show up', findByTitle('Beach trip').body.includes('Added outside'));
+      await dir.removeEntry('From another app.md'); await syncFolder();
+      ok('folder: files deleted outside go away', !findByTitle('From another app'));
+      await switchToBrowser(true);
+      ok('folder: switching back copies the notes into the browser', ST.store.kind === 'browser' && !!findByTitle('Beach trip') && (await ST.store.loadAll()).length === live().length + [...ST.notes.values()].filter(n => n.trashed).length);
+      await root.removeEntry('selftest-notes', { recursive: true }).catch(() => {});
+    } catch (e) {
+      if (folderDone) throw e;
+      ok('folder storage: not available in this browser, skipped (' + e.message + ')', true);
+    }
+
+    setTheme('dark'); const dk = document.body.classList.contains('dark') && getComputedStyle(document.body).backgroundColor === 'rgb(15, 18, 22)';
+    setTheme('light');
+    ok('dark mode', dk && !document.body.classList.contains('dark'));
+    const csp = $('meta[http-equiv="Content-Security-Policy"]').content;
+    let blocked = false; try { await fetch('https://example.org/'); } catch { blocked = true; }
+    ok('privacy lock: no internet connections', /default-src 'none'/.test(csp) && /connect-src 'none'/.test(csp) && blocked);
+  } catch (e) { ok('selftest crashed', false, (e && e.stack || e) + ''); }
+  const pass = log.filter(l => l.startsWith('PASS')).length;
+  pre.textContent = (pass === log.length ? 'SELFTEST PASS ' : 'SELFTEST FAIL ') + pass + '/' + log.length + ` (${Math.round(performance.now() - t0)} ms)\n` + log.join('\n');
+}
+
+if (SELFTEST) selftest(); else boot().catch(e => { console.error(e); toast('Local Notes could not start: ' + e.message); });
+</script>
+</body>
+</html>

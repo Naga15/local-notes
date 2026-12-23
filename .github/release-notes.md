@@ -1,0 +1,19 @@
+Free notes and to-dos that stay on your own computer. Nothing is uploaded: the app blocks every internet connection.
+
+- **Notes** in plain Markdown, with headings, lists, tables, pictures, tags (`#ideas`) and links between notes (`[[Trip plan]]`).
+- **To-dos** inside any note (`- [ ] Call the bank`), all gathered on one page, with due dates and repeats. Quick add reads dates from the words: "Pay rent tomorrow every month".
+- **Search** across every note, as you type.
+- **Your notes, your files.** In Chrome or Edge, notes can be kept as .md files in a folder you choose, so you can back them up, sync them with your own drive, or open them in any editor.
+- **Import** from Evernote (.enex), Notion or Obsidian exports, and .md or .txt files. **Backup** to one .zip file.
+
+| System | File |
+|---|---|
+| Windows 10 / 11 | **Local-Notes.exe**: run it and choose Yes to install (no admin rights needed), or No to just use it once |
+| Mac | **Local-Notes-mac.zip**: unzip and drag Local Notes into Applications |
+| Ubuntu, Debian, Mint | **Local-Notes-linux.deb**: `sudo apt install ./Local-Notes-linux.deb` |
+| Other Linux | **Local-Notes-linux.tar.gz**: unpack, then `bash linux/install-linux.sh` |
+| Any computer | **Local-Notes.html**: double-click to open it in your browser, nothing to install |
+
+The downloads are not code-signed. On Windows, if you see "Windows protected your PC", click **More info** > **Run anyway**. On a Mac, if it says it cannot check the app, open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+Every file was built by GitHub Actions from this release's source code. Check a file against `SHA256SUMS.txt`.

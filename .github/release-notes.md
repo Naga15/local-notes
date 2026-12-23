@@ -1,5 +1,7 @@
 Free notes and to-dos that stay on your own computer. Nothing is uploaded: the app blocks every internet connection.
 
+**New in 1.0.1**: the save status now reads "Saved automatically", matching AutoSave in Local Docs, Sheets and Slides. Notes have always saved themselves as you type.
+
 - **Notes** in plain Markdown, with headings, lists, tables, pictures, tags (`#ideas`) and links between notes (`[[Trip plan]]`).
 - **To-dos** inside any note (`- [ ] Call the bank`), all gathered on one page, with due dates and repeats. Quick add reads dates from the words: "Pay rent tomorrow every month".
 - **Search** across every note, as you type.

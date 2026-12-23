@@ -23,12 +23,12 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Notes and to-dos that stay on your computer.")]
 [assembly: AssemblyCompany("Naga15")]
 [assembly: AssemblyCopyright("MIT licence")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 static class Launcher
 {
-    const string AppName = "Local Notes", ExeName = "Local-Notes.exe", Version = "1.0.0";
+    const string AppName = "Local Notes", ExeName = "Local-Notes.exe", Version = "1.0.1";
     const string RepoUrl = "https://github.com/Naga15/local-notes";
     static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static readonly string InstallDir = Path.Combine(Local, @"Programs\Local Notes");

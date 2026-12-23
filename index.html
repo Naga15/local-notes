@@ -397,7 +397,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const SELFTEST = new URLSearchParams(location.search).has('selftest');
 const DB_NAME = SELFTEST ? 'local-notes-selftest' : 'local-notes';
@@ -855,10 +855,10 @@ async function flush() {
   }
   await Q;
   if (failed) { setSaveState('Not saved', true); toast('Could not save: ' + failed.message); clearTimeout(ST.saveT); ST.saveT = setTimeout(flush, 5000); }
-  else if (!ST.dirty.size) setSaveState('Saved');
+  else if (!ST.dirty.size) setSaveState('Saved automatically');
   if (ids.length && ST.bc) ST.bc.postMessage({ ids });
 }
-function setSaveState(t, bad) { const e = $('#saveState'); e.textContent = t; e.classList.toggle('bad', !!bad); }
+function setSaveState(t, bad) { const e = $('#saveState'); e.textContent = t; e.classList.toggle('bad', !!bad); e.title = t ? 'Notes save themselves as you type, like AutoSave in Local Docs.' : ''; }
 function setBody(n, body) {
   n.body = body; n.updated = Date.now(); markDirty(n);
   if (n.id === ST.cur) renderEditor();
@@ -993,7 +993,7 @@ function renderEditor() {
   if (mode !== 'edit') renderPreview();
   renderFoot();
   document.title = info(n).title + ' - Local Notes';
-  if (!ST.dirty.has(n.id)) setSaveState(n.saved ? (ST.store.kind === 'folder' ? 'Saved to folder' : 'Saved') : '');
+  if (!ST.dirty.has(n.id)) setSaveState(n.saved ? (ST.store.kind === 'folder' ? 'Saved to folder automatically' : 'Saved automatically') : '');
 }
 function renderFoot() {
   const n = curNote(); if (!n) return;

@@ -1,5 +1,10 @@
 Free notes and to-dos that stay on your own computer. Nothing is uploaded: the app blocks every internet connection.
 
+**New in 1.1**
+
+- **Locked notes**: **⋯ → Lock with a password** encrypts a note (AES-256-GCM, PBKDF2-SHA-256 with 600,000 rounds). The title stays visible; the rest needs the password, in the app, in folder files and in backups. Notes lock again after 5 minutes without use.
+- **Reminders**: to-dos can have a time (`due:2027-01-31 14:30`, or "tomorrow at 2:30pm" in quick add). While Local Notes is open, they pop up when due, optionally as system notifications (Settings → Reminders). To-dos due today are listed once a day.
+
 **New in 1.0.2**: Settings shows the version and a **Check for updates** link that opens this page. Local Notes still never connects to anything by itself.
 
 **Mac without the warning**: paste `curl -fsSL https://naga15.github.io/local-apps/install-mac.sh | bash` into Terminal to install all seven Local Apps, checked against their SHA-256 checksums. Or use the app in your browser at https://naga15.github.io/local-apps/notes/.

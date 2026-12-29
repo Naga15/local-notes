@@ -31,9 +31,11 @@ The downloads are not code-signed. On Windows, if you see "Windows protected you
 
 - **Notes.** The first line is the title. Notes save themselves as you type. Write in plain Markdown, or use the buttons for **bold**, *italic*, headings, lists, quotes, code, links, tables and pictures. Switch between **Write**, **Both** (side by side) and **Read** with Ctrl+E.
 - **To-dos.** Any line like `- [ ] Call the bank`, in any note, is a to-do. The **To-dos** page collects them from every note, grouped into Late, Today, Next 7 days, Later and No date. Tick them there or in the note.
-  - Due date: add `due:2027-01-31`.
+  - Due date: add `due:2027-01-31`, or with a time, `due:2027-01-31 14:30`.
+  - **Reminders:** while Local Notes is open, a to-do with a time pops up when it is due, and to-dos due today are listed once a day. **Settings → Reminders** can also show them as system notifications.
   - Repeat: add `every:day`, `every:weekday`, `every:week`, `every:month` or `every:year`. Ticking a repeating to-do moves it to its next date.
-  - Quick add understands plain words: "Pay rent tomorrow every month", "Dentist on friday", "Call mom in 3 days", "Taxes apr 15". It shows what it understood before you add it, and **Not a date** keeps your words exactly as typed.
+  - Quick add understands plain words: "Pay rent tomorrow every month", "Dentist on friday", "Call mom in 3 days at 6pm", "Taxes apr 15". It shows what it understood before you add it, and **Not a date** keeps your words exactly as typed.
+- **Locked notes.** **⋯ → Lock with a password** encrypts a note (AES-256-GCM, with the key made from your password by PBKDF2-SHA-256, 600,000 rounds). Its title stays visible; everything else needs the password, in the app, in the folder's `.md` file and in backups. Unlocked notes lock again after 5 minutes without use and when Local Notes closes. A forgotten password cannot be recovered.
 - **Tags and links.** Write `#ideas` anywhere to tag a note, and find it under Tags. Write `[[Trip plan]]` to link to another note; in Read view the link opens it, or starts it if it does not exist yet.
 - **Search** every note as you type (Ctrl+K). Use `#tag` to filter by tag and "quotes" for an exact phrase.
 - **Today's note** opens (or starts) a note for today's date, for a daily journal or log.
@@ -53,8 +55,8 @@ Open **Settings** (the gear at the bottom left).
 
 ## Good to know
 
-- **Notes are not encrypted.** They are kept as plain text on your computer, so anyone who can use your computer account can read them. Use your computer's disk encryption (BitLocker, FileVault, LUKS) if that matters to you.
-- **No reminders or notifications.** Due to-dos show on the To-dos page and as a red count in the sidebar.
+- **Only locked notes are encrypted.** Other notes are kept as plain text on your computer, so anyone who can use your computer account can read them. Lock the private ones, and use your computer's disk encryption (BitLocker, FileVault, LUKS) if that matters to you. The title of a locked note is not encrypted, so it can be found and listed.
+- **Reminders work while Local Notes is open.** There is no background service, so a reminder whose time comes while the app is closed shows the next time you open it (within 12 hours). Due to-dos also show on the To-dos page and as a red count in the sidebar.
 - **No built-in sync.** For more than one computer, keep the notes folder in a sync folder you already use. If the same note is changed on two computers at once, the last save wins.
 - **Notes made in other apps** (files in your notes folder without a Local Notes header) keep their file name, and are not given a header unless you pin them.
 - **Uninstalling keeps your notes.** Notes in a folder stay in that folder. Notes in the browser stay there, and come back if you install again.

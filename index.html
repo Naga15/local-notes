@@ -129,6 +129,15 @@
   #edBody.m-split #src, #edBody.m-split #view { padding-left: 26px; padding-right: 26px; }
   #edBody.m-split #view { border-left: 1px solid var(--line); background: var(--card); }
   #edFoot { display: flex; gap: 14px; font-size: 12px; color: var(--muted); padding: 7px 16px; border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+  #lockPane { flex: 1; display: grid; place-items: center; padding: 30px; text-align: center; }
+  #lockPane .box { width: min(380px, 100%); display: grid; gap: 12px; }
+  #lockPane .big { font-size: 18px; font-weight: 700; }
+  #lockPane p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  #lockPane input { padding: 9px 11px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  #lockPane .bad, #lockDlg .bad { color: #b91c1c; font-size: 13px; margin: 0; }
+  body.dark #lockPane .bad, body.dark #lockDlg .bad { color: #fca5a5; }
+  #lockDlg input { width: 100%; box-sizing: border-box; padding: 8px 10px; margin: 4px 0 10px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  .item .t .lk { flex: none; }
   #noNote { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 30px; }
   #noNote .big { font-size: 15px; color: var(--ink); font-weight: 600; margin-bottom: 6px; }
   #noNote button { margin-top: 14px; }
@@ -264,6 +273,7 @@
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 00-1.5-1.5H5A1.5 1.5 0 003.5 5v9A1.5 1.5 0 005 15.5h3.5"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16M5 11.5h9.5a5 5 0 010 10H11"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
 </svg>
 
 <div id="app">
@@ -320,6 +330,14 @@
         <button class="ib" id="moreBtn" title="More"><svg class="i"><use href="#i-more"/></svg></button>
       </div>
       <div id="trashBar" hidden><span>This note is in the trash.</span><button id="restoreBtn">Restore</button><button id="purgeBtn" class="danger">Delete forever</button></div>
+      <div id="lockPane" hidden><form class="box" id="lockForm" autocomplete="off">
+        <div class="big">🔒 This note is locked</div>
+        <p>Type its password to read and change it. The title stays visible; everything else is encrypted.</p>
+        <input id="lockIn" type="password" placeholder="Password" aria-label="Password">
+        <p id="lockBad" class="bad" hidden>That is not the password. Check Caps Lock and try again.</p>
+        <button class="primary" id="lockGo">Unlock</button>
+        <p>Forgotten passwords cannot be recovered, by anyone.</p>
+      </form></div>
       <div id="edBody" class="m-edit">
         <textarea id="src" spellcheck="true" placeholder="Title on the first line, then anything you like.&#10;&#10;- [ ] A to-do&#10;#tag, [[Another note]], **bold**"></textarea>
         <article id="view" class="md"></article>
@@ -331,6 +349,10 @@
       <button data-m="md"><svg class="i"><use href="#i-down"/></svg>Download as Markdown (.md)</button>
       <button data-m="print"><svg class="i"><use href="#i-print"/></svg>Print or save as PDF</button>
       <button data-m="dup"><svg class="i"><use href="#i-copy"/></svg>Make a copy</button>
+      <hr>
+      <button data-m="lock" id="mLock"><svg class="i"><use href="#i-lock"/></svg>Lock with a password…</button>
+      <button data-m="relock" id="mRelock"><svg class="i"><use href="#i-lock"/></svg>Lock now</button>
+      <button data-m="unlockForGood" id="mUnlock"><svg class="i"><use href="#i-lock"/></svg>Remove the password…</button>
       <hr>
       <button data-m="trash" class="danger"><svg class="i"><use href="#i-trash"/></svg>Move to trash</button>
     </div>
@@ -379,11 +401,23 @@
   <div class="row">Theme <div class="seg" id="stTheme"><button type="button" data-v="system">System</button><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button></div></div>
   <div class="row">Text size <div class="seg" id="stSize"><button type="button" data-v="14">Small</button><button type="button" data-v="15">Medium</button><button type="button" data-v="17">Large</button><button type="button" data-v="19">Larger</button></div></div>
   <div class="row"><label><input type="checkbox" id="stSpell"> Check spelling</label><label style="margin-left:14px"><input type="checkbox" id="stMono"> Typewriter font while writing</label></div>
+  <h3>Reminders</h3>
+  <p class="note">While Local Notes is open, a to-do with a time pops up when it is due, for example <code>- [ ] Call the dentist due:2026-12-30 14:30</code>, or type "Call the dentist tomorrow at 2:30pm" in To-dos. To-dos due today are listed once a day.</p>
+  <div class="row"><label><input type="checkbox" id="stNotify"> Also show them as system notifications</label></div>
   <h3>Privacy</h3>
   <p class="note">Your notes never leave this computer. This page blocks every internet connection, and there are no accounts, no tracking and no ads. Local Notes never checks for updates by itself: <b>Check for updates</b> below opens the download page in your browser.</p>
   <div class="foot"><span class="ver"><span id="stVer"></span> · <a id="stUpd" style="white-space:nowrap" href="https://github.com/Naga15/local-notes/releases/latest" target="_blank" rel="noopener">Check for updates</a></span><button value="close" class="primary">Done</button></div>
 </form></dialog>
 
+<dialog id="lockDlg"><form method="dialog" autocomplete="off">
+  <h2>Lock this note</h2>
+  <p>Anyone opening this note will need the password. The title stays visible; the rest is encrypted (AES-256). Unlocked notes lock again after 5 minutes without use, and when Local Notes closes.</p>
+  <label>Password<input id="lockPw1" type="password" autocomplete="new-password"></label>
+  <label>Type it again<input id="lockPw2" type="password" autocomplete="new-password"></label>
+  <p class="bad" id="lockDlgBad" hidden></p>
+  <p><b>Keep the password safe.</b> If it is forgotten, nobody can open the note again, not even with a backup.</p>
+  <div class="foot"><button value="no">Cancel</button><button value="yes" class="primary" id="lockDlgGo">Lock</button></div>
+</form></dialog>
 <dialog id="askDlg"><form method="dialog">
   <h2 id="askTitle"></h2><p id="askText"></p>
   <div class="foot"><button value="no" id="askNo">Cancel</button><button value="yes" class="primary" id="askYes">OK</button></div>
@@ -397,7 +431,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const SELFTEST = new URLSearchParams(location.search).has('selftest');
 const DB_NAME = SELFTEST ? 'local-notes-selftest' : 'local-notes';
@@ -449,9 +483,12 @@ function dueLabel(s) {
   return d.toLocaleDateString(undefined, d.getFullYear() === t.getFullYear() ? { weekday: 'short', month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
 }
 const EVERY = { day: 'every day', weekday: 'every weekday', week: 'every week', month: 'every month', year: 'every year' };
-function dueChip(d) {
-  const t = ymd(today()), cls = d < t ? ' over' : d === t ? ' today' : '';
-  return `<span class="chip due${cls}" title="Due ${esc(d)}">${esc(dueLabel(d))}</span>`;
+const hhmm = s => s ? s.padStart(5, '0') : null;
+const dueAt = (d, tm) => { const x = parseYmd(d); if (tm) { const [h, m] = tm.split(':').map(Number); x.setHours(h, m); } else x.setHours(23, 59, 59); return x; };
+const fmtTime = tm => { const [h, m] = tm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+function dueChip(d, tm) {
+  const t = ymd(today()), late = dueAt(d, tm) < new Date(), cls = d < t || (tm && late) ? ' over' : d === t ? ' today' : '';
+  return `<span class="chip due${cls}" title="Due ${esc(d + (tm ? ' ' + hhmm(tm) : ''))}">${esc(dueLabel(d) + (tm ? ' ' + fmtTime(tm) : ''))}</span>`;
 }
 
 /* ---------- notes: titles, tags, to-dos ---------- */
@@ -460,7 +497,7 @@ const HR = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const TASK_RE = /^(\s*)([-*+]|\d{1,9}[.)])\s+\[( |x|X)\](?:\s+(.*))?$/;
 const TOGGLE_RE = /^(\s*(?:>\s*)*(?:[-*+]|\d{1,9}[.)])\s+)\[( |x|X)\]/;
 const TAG_RE = /(^|[\s(])#([\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/-]*)/gu;
-const DUE_RE = /(^|\s)due:(\d{4}-\d{2}-\d{2})(?=\s|$)/;
+const DUE_RE = /(^|\s)due:(\d{4}-\d{2}-\d{2})(?:[ T]((?:[01]?\d|2[0-3]):[0-5]\d))?(?=\s|$)/;
 const EVERY_RE = /(^|\s)every:(day|weekday|week|month|year)(?=\s|$)/;
 const FENCE = /^\s*(```|~~~)/;
 
@@ -495,6 +532,7 @@ function plain(s) {
     .replace(/[*_~`=|]/g, '').replace(/\s+/g, ' ').trim();
 }
 function snippetOf(n, terms) {
+  if (isSealed(n)) return 'Locked with a password';
   const lines = n.body.split('\n');
   let k = n.foreign ? 0 : lines.findIndex(l => l.trim()) + 1;
   const rest = plain(lines.slice(Math.max(k, 0)).join('\n'));
@@ -565,7 +603,7 @@ function inline(s) {
   s = s.replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>').replace(/(^|[^_\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?![_\w])/g, '$1<em>$2</em>');
   s = s.replace(/~~(?=\S)([^\n]*?\S)~~/g, '<del>$1</del>').replace(/==(?=\S)([^\n]*?\S)==/g, '<mark>$1</mark>');
   s = s.replace(TAG_RE, (_, pre, tag) => `${pre}<a href="#" class="tag" data-tag="${esc(tag.toLowerCase())}">#${tag}</a>`);
-  s = s.replace(new RegExp(DUE_RE.source, 'g'), (_, pre, d) => pre + dueChip(d));
+  s = s.replace(new RegExp(DUE_RE.source, 'g'), (_, pre, d, tm) => pre + dueChip(d, tm));
   s = s.replace(new RegExp(EVERY_RE.source, 'g'), (_, pre, e) => `${pre}<span class="chip">&#8635; ${EVERY[e]}</span>`);
   return s.replace(/\u0001(\d+)\u0002/g, (_, i) => keep[i]);
 }
@@ -680,6 +718,86 @@ function serializeNote(n) {
   const all = fm.concat(n.extra || []);
   return (all.length ? '---\n' + all.join('\n') + '\n---\n' : '') + n.body;
 }
+/* ---------- locked notes: AES-256-GCM, key from the password with PBKDF2-SHA-256 ---------- */
+// A locked note is stored as its title plus a sealed block, so it is still a readable .md file elsewhere:
+// "# Title", a line saying it is locked, then an HTML comment with the settings and the encrypted text.
+// While unlocked, the text is only in memory (n.body) and n.lockKey holds the key; every save seals it again.
+const LOCK_ITER = 600000, LOCK_RE = /<!-- local-notes-locked v1 pbkdf2-sha256 (\d+) ([A-Za-z0-9+/=]+) ([A-Za-z0-9+/=]+)\n([A-Za-z0-9+/=\n]+?)\n?-->/;
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s.replace(/\s+/g, '')), c => c.charCodeAt(0));
+const isSealed = n => !n.lockKey && LOCK_RE.test(n.body);
+const isLocked = n => !!n.lockKey || isSealed(n);
+async function lockKeyFor(pw, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { key, salt, iter };
+}
+async function sealBody(body, k) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, new TextEncoder().encode(body)));
+  return `# ${titleOf(body)}\n\n🔒 This note is locked with a password in Local Notes.\n\n` +
+    `<!-- local-notes-locked v1 pbkdf2-sha256 ${k.iter} ${b64(k.salt)} ${b64(iv)}\n${b64(data).replace(/.{76}/g, '$&\n').replace(/\n$/, '')}\n-->\n`;
+}
+// The text of a sealed note, or null when the password is wrong.
+async function openSealed(body, pw) {
+  const m = body.match(LOCK_RE); if (!m) return null;
+  const k = await lockKeyFor(pw, unb64(m[2]), +m[1]);
+  try { return { body: new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m[3]) }, k.key, unb64(m[4]))), k }; }
+  catch { return null; }
+}
+// What goes to storage: for an unlocked note, a copy with the sealed text.
+async function storedCopy(n) { return n.lockKey ? { ...n, lockKey: undefined, body: await sealBody(n.body, n.lockKey) } : n; }
+async function saveTo(store, n) {
+  const c = await storedCopy(n);
+  await store.save(c);
+  if (c !== n) { n.file = c.file; n.mtime = c.mtime; }
+}
+async function relock(n) {
+  if (!n || !n.lockKey) return;
+  if (ST.dirty.has(n.id)) await flush();
+  n.body = await sealBody(n.body, n.lockKey); n.lockKey = null;
+  if (n.id === ST.cur) { renderEditor(); }
+  listSoon(); if (ST.view === 'todos') renderTodos();
+}
+const relockAll = () => Promise.all([...ST.notes.values()].filter(n => n.lockKey).map(relock));
+let idleT = 0;
+function lockSoon() { clearTimeout(idleT); if ([...ST.notes.values()].some(n => n.lockKey)) idleT = setTimeout(relockAll, 5 * 60000); }
+for (const ev of ['keydown', 'pointerdown', 'wheel']) addEventListener(ev, lockSoon, { passive: true, capture: true });
+function askLockPassword() {
+  const d = $('#lockDlg'), a = $('#lockPw1'), b = $('#lockPw2'), bad = $('#lockDlgBad');
+  a.value = b.value = ''; bad.hidden = true;
+  return new Promise(res => {
+    $('#lockDlgGo').onclick = e => {
+      const msg = !a.value ? 'Type a password.' : a.value !== b.value ? 'The two passwords are not the same.' : '';
+      if (msg) { e.preventDefault(); bad.textContent = msg; bad.hidden = false; (a.value ? b : a).focus(); }
+    };
+    d.onclose = () => { d.onclose = null; res(d.returnValue === 'yes' ? a.value : null); a.value = b.value = ''; };
+    a.onkeydown = b.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#lockDlgGo').click(); } };
+    d.returnValue = ''; d.showModal(); a.focus();
+  });
+}
+async function lockNote(n, pw) {
+  if (!n || n.trashed || isLocked(n)) return;
+  if (pw == null) pw = await askLockPassword();
+  if (!pw) return;
+  n.lockKey = await lockKeyFor(pw, crypto.getRandomValues(new Uint8Array(16)), LOCK_ITER);
+  n.updated = Date.now(); markDirty(n); await flush();
+  await relock(n);
+  toast('Locked. The note needs its password to open.');
+}
+async function unlockNote(n, pw) {
+  const r = await openSealed(n.body, pw);
+  if (!r) return false;
+  n.body = r.body; n.lockKey = r.k; lockSoon();
+  return true;
+}
+async function removeLock(n) {
+  if (!n || !n.lockKey) return;
+  if (!await askBox('Remove the password?', 'The note will be stored as plain text again, readable by anyone who can open your notes.', 'Remove password', true)) return;
+  n.lockKey = null; n.updated = Date.now(); markDirty(n); await flush(); renderEditor(); listSoon();
+  toast('The password is removed.');
+}
+
 const mkNote = (body = '') => ({ id: uid(), body, created: Date.now(), updated: Date.now(), pinned: false, trashed: 0, extra: [], foreign: false, saved: false });
 
 /* ---------- storage: this browser (IndexedDB) ---------- */
@@ -850,7 +968,7 @@ async function flush() {
   for (const id of ids) {
     const n = ST.notes.get(id);
     if (!n || (!n.body.trim() && !n.saved)) continue;   // a new, still-empty note: nothing to keep yet
-    try { await queue(() => ST.store.save(n)); n.saved = true; }
+    try { await queue(() => saveTo(ST.store, n)); n.saved = true; }
     catch (e) { ST.dirty.add(id); failed = e; }
   }
   await Q;
@@ -915,7 +1033,7 @@ function renderList() {
 function itemHtml(n) {
   const I = info(n), done = I.tasks.filter(t => t.done).length;
   return `<div class="item${n.id === ST.cur ? ' on' : ''}" data-id="${esc(n.id)}">` +
-    `<div class="t">${n.pinned && !n.trashed ? '<svg class="i"><use href="#i-pin"/></svg>' : ''}<span>${n.body.trim() || n.foreign ? hl(I.title, ST.terms) : '<i>New note</i>'}</span></div>` +
+    `<div class="t">${n.pinned && !n.trashed ? '<svg class="i"><use href="#i-pin"/></svg>' : ''}${isLocked(n) ? '<svg class="i lk"><use href="#i-lock"/></svg>' : ''}<span>${n.body.trim() || n.foreign ? hl(I.title, ST.terms) : '<i>New note</i>'}</span></div>` +
     `<div class="s">${hl(snippetOf(n, ST.terms), ST.terms)}</div>` +
     `<div class="m"><span>${fmtWhen(ST.sort === 'created' ? n.created : n.updated)}</span>` +
     (I.tasks.length ? `<span class="pr"><svg class="i"><use href="#i-todo"/></svg>${done}/${I.tasks.length}</span>` : '') +
@@ -980,17 +1098,20 @@ function renderEditor() {
     src.value = n.body;
     src.setSelectionRange(Math.min(a, n.body.length), Math.min(b, n.body.length));
   }
-  src.readOnly = !!n.trashed;
+  const sealed = isSealed(n);
+  $('#lockPane').hidden = !sealed; $('#edBody').hidden = sealed;
+  if (sealed && !$('#lockPane').contains(document.activeElement)) { $('#lockIn').value = ''; $('#lockBad').hidden = true; }
+  src.readOnly = !!n.trashed || sealed;
   $('#trashBar').hidden = !n.trashed;
-  $('#fmt').style.visibility = n.trashed || ST.mode === 'read' ? 'hidden' : '';
+  $('#fmt').style.visibility = n.trashed || sealed || ST.mode === 'read' ? 'hidden' : '';
   const mode = n.trashed ? 'read' : ST.mode;
   $('#edBody').className = 'm-' + mode;
   for (const b of $$('#modeSeg button')) b.classList.toggle('on', b.dataset.mode === mode);
-  $('#modeSeg').style.visibility = n.trashed ? 'hidden' : '';
+  $('#modeSeg').style.visibility = n.trashed || sealed ? 'hidden' : '';
   $('#pinBtn').classList.toggle('on', !!n.pinned);
   $('#pinBtn').hidden = !!n.trashed; $('#moreBtn').hidden = !!n.trashed;
   $('#pinBtn').title = n.pinned ? 'Unpin' : 'Pin to the top';
-  if (mode !== 'edit') renderPreview();
+  if (mode !== 'edit' && !sealed) renderPreview();
   renderFoot();
   document.title = info(n).title + ' - Local Notes';
   if (!ST.dirty.has(n.id)) setSaveState(n.saved ? (ST.store.kind === 'folder' ? 'Saved to folder automatically' : 'Saved automatically') : '');
@@ -998,7 +1119,7 @@ function renderEditor() {
 function renderFoot() {
   const n = curNote(); if (!n) return;
   const words = (n.body.match(/\S+/g) || []).length, I = info(n), done = I.tasks.filter(t => t.done).length;
-  $('#wc').textContent = words + (words === 1 ? ' word' : ' words') + (I.tasks.length ? ` · ${done} of ${I.tasks.length} to-dos done` : '');
+  $('#wc').textContent = isSealed(n) ? 'Locked' : words + (words === 1 ? ' word' : ' words') + (I.tasks.length ? ` · ${done} of ${I.tasks.length} to-dos done` : '');
   $('#dates').textContent = 'Edited ' + fmtWhen(n.updated) + ' · Created ' + fmtWhen(n.created) + (n.file && ST.store.kind === 'folder' ? ' · ' + n.file : '');
 }
 let prevT = 0;
@@ -1165,7 +1286,7 @@ function allTasks() {
     if (n.trashed) continue;
     for (const t of info(n).tasks) {
       const due = t.text.match(DUE_RE), ev = t.text.match(EVERY_RE);
-      out.push({ ...t, note: n, due: due ? due[2] : null, every: ev ? ev[2] : null,
+      out.push({ ...t, note: n, due: due ? due[2] : null, time: due ? hhmm(due[3]) : null, every: ev ? ev[2] : null,
                  label: t.text.replace(DUE_RE, '$1').replace(EVERY_RE, '$1').replace(/\s+/g, ' ').trim() });
     }
   }
@@ -1193,7 +1314,7 @@ function toggleTask(n, line) {
   if (m[2] === ' ' && ev) {
     const du = L.match(DUE_RE);
     next = nextDue(du && du[2], ev[2]);
-    lines[line] = du ? L.replace(DUE_RE, `$1due:${next}`) : L.replace(/\s*$/, '') + ' due:' + next;
+    lines[line] = du ? L.replace(DUE_RE, `$1due:${next}${du[3] ? ' ' + hhmm(du[3]) : ''}`) : L.replace(/\s*$/, '') + ' due:' + next;
   } else lines[line] = L.replace(TOGGLE_RE, (x, pre, c) => pre + (c === ' ' ? '[x]' : '[ ]'));
   setBody(n, lines.join('\n'));
   return { next };
@@ -1218,12 +1339,17 @@ function parseQuick(s, now = today()) {
   const md = (mo, day) => { const k = MONTHS.indexOf(mo.toLowerCase().slice(0, 3)), dd = +day; if (k < 0 || dd < 1 || dd > 31) return false; let d = new Date(now.getFullYear(), k, dd); if (d < now) d = new Date(now.getFullYear() + 1, k, dd); due = ymd(d); };
   if (!due) take(/\s(?:on )?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\s/i, m => md(m[1], m[2]));
   if (!due) take(/\s(?:on )?(\d{1,2})(?:st|nd|rd|th)? (jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s/i, m => md(m[2], m[1]));
+  let time = null;
+  take(/\s(?:at )?(\d{1,2})(?::([0-5]\d))? ?(am|pm|a\.m\.|p\.m\.)\s/i, m => { let h = +m[1]; if (h < 1 || h > 12) return false; const pm = /^p/i.test(m[3]); h = h % 12 + (pm ? 12 : 0); time = pad(h) + ':' + (m[2] || '00'); });
+  if (!time) take(/\s(?:at )?([01]?\d|2[0-3]):([0-5]\d)\s/, m => { time = pad(+m[1]) + ':' + m[2]; });
+  if (!time) take(/\s(?:at )?(noon|midday)\s/i, () => { time = '12:00'; });
+  if (time && !due) { const at = new Date(); const [h, mi] = time.split(':').map(Number); at.setHours(h, mi, 0, 0); due = ymd(at > new Date() ? now : addDays(now, 1)); }
   if (every && !due) due = ymd(now);
-  return { text: text.replace(/\s+/g, ' ').trim(), due, every };
+  return { text: text.replace(/\s+/g, ' ').trim(), due, every, time };
 }
 function renderTodos() {
   const tasks = allTasks(), td = ymd(today()), wk = ymd(addDays(today(), 7));
-  const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || info(a.note).title.localeCompare(info(b.note).title) || a.line - b.line;
+  const byDue = (a, b) => ((a.due || '9999') + (a.time || '99:99')).localeCompare((b.due || '9999') + (b.time || '99:99')) || info(a.note).title.localeCompare(info(b.note).title) || a.line - b.line;
   let groups;
   if (ST.taskFilter === 'done') groups = [['Done', '', tasks.filter(t => t.done).sort((a, b) => b.note.updated - a.note.updated || a.line - b.line)]];
   else {
@@ -1236,7 +1362,7 @@ function renderTodos() {
       `<div class="trow${t.done ? ' done' : ''}" data-id="${esc(t.note.id)}" data-line="${t.line}" style="margin-left:${Math.min(t.indent, 12) * 5}px">` +
       `<input type="checkbox"${t.done ? ' checked' : ''} title="${t.done ? 'Mark as not done' : 'Done'}">` +
       `<div class="tt" title="Open in its note">${inline(t.label) || '<i>(empty)</i>'}${t.every ? ` <span class="chip">&#8635; ${EVERY[t.every]}</span>` : ''}</div>` +
-      (t.due ? dueChip(t.due) : '') + `<span class="src" title="Open the note">${esc(info(t.note).title)}</span></div>`).join('')).join('');
+      (t.due ? dueChip(t.due, t.time) : '') + `<span class="src" title="Open the note">${esc(info(t.note).title)}</span></div>`).join('')).join('');
   $('#taskList').innerHTML = html || `<div class="empty">${ST.taskFilter === 'done' ? 'Nothing ticked off yet.' : 'Nothing to do. Add a to-do above, or write "- [ ] something" in any note.'}</div>`;
   for (const b of $$('#taskFilter button')) b.classList.toggle('on', b.dataset.tf === ST.taskFilter);
   const sel = $('#taskNote'), keep = sel.value;
@@ -1250,7 +1376,7 @@ function updateHint() {
   if (!v.trim()) { ST.rawQuick = false; h.innerHTML = ''; return; }
   const p = parseQuick(v), due = $('#taskDue').value || p.due;
   if (ST.rawQuick || (!p.due && !p.every && !$('#taskDue').value)) { h.innerHTML = ST.rawQuick ? 'Added exactly as written. <button type="button" class="link" id="hintUse">Read the date again</button>' : ''; return; }
-  h.innerHTML = (due ? 'Due ' + dueChip(due) : '') + (p.every && !ST.rawQuick ? ` <span class="chip">&#8635; ${EVERY[p.every]}</span>` : '') +
+  h.innerHTML = (due ? 'Due ' + dueChip(due, p.time) : '') + (p.every && !ST.rawQuick ? ` <span class="chip">&#8635; ${EVERY[p.every]}</span>` : '') +
     (p.due || p.every ? ` <button type="button" class="link" id="hintRaw" title="Don't read a date from the words">Not a date</button>` : '');
 }
 async function addQuick() {
@@ -1259,7 +1385,7 @@ async function addQuick() {
   const p = ST.rawQuick ? { text: raw, due: null, every: null } : parseQuick(raw);
   if ($('#taskDue').value) p.due = $('#taskDue').value;
   if (!p.text) p.text = raw;
-  const line = '- [ ] ' + p.text + (p.due ? ' due:' + p.due : '') + (p.every ? ' every:' + p.every : '');
+  const line = '- [ ] ' + p.text + (p.due ? ' due:' + p.due + (p.time ? ' ' + p.time : '') : '') + (p.every ? ' every:' + p.every : '');
   let n = ST.notes.get($('#taskNote').value);
   if (!n || n.trashed) n = findByTitle('To-dos');
   if (!n) { n = mkNote('# To-dos\n\n'); ST.notes.set(n.id, n); }
@@ -1269,6 +1395,34 @@ async function addQuick() {
   renderTodos(); renderNav();
   toast('Added to "' + info(n).title + '"');
 }
+
+/* ---------- reminders, while Local Notes is open ---------- */
+// A to-do with a time pops up when it is due. To-dos due today (or late) are listed once a day.
+// Nothing leaves the computer: system notifications are shown by the browser itself, and only if turned on in Settings.
+function remindCheck(now = new Date()) {
+  if (!ST.store) return [];
+  const td = ymd(now), seen = pref.get('reminded', {});
+  if (seen.day !== td) { seen.day = td; seen.keys = []; seen.summary = false; }
+  const open = allTasks().filter(x => !x.done && x.due), fire = [];
+  for (const x of open) {
+    if (!x.time) continue;
+    const at = dueAt(x.due, x.time), key = x.note.id + '|' + x.label + '|' + x.due + ' ' + x.time;
+    if (at <= now && now - at < 12 * 3600e3 && !seen.keys.includes(key)) { fire.push(x); seen.keys.push(key); }
+  }
+  const dueToday = open.filter(x => !x.time && x.due <= td).length;
+  if (fire.length) {
+    const first = fire[0], more = fire.length > 1 ? ` (and ${fire.length - 1} more)` : '';
+    toast('⏰ ' + first.label + more, { label: 'Show', fn: () => setView('todos') });
+    if (pref.get('notify', false) && 'Notification' in window && Notification.permission === 'granted')
+      for (const x of fire.slice(0, 3)) try { new Notification('Local Notes', { body: x.label, tag: x.note.id + x.line }); } catch {}
+  } else if (dueToday && !seen.summary) {
+    seen.summary = true;
+    toast(`${dueToday} to-do${dueToday > 1 ? 's' : ''} due today`, { label: 'Show', fn: () => setView('todos') });
+  }
+  pref.set('reminded', seen);
+  return fire;
+}
+function startReminders() { clearInterval(ST.remindT); ST.remindT = setInterval(() => remindCheck(), 20000); setTimeout(() => remindCheck(), 2500); }
 
 /* ---------- actions ---------- */
 function newNote(body = '', opts = {}) {
@@ -1325,7 +1479,8 @@ function duplicate() {
   const n = curNote(); if (!n) return;
   const lines = n.body.split('\n'), k = Math.max(0, lines.findIndex(l => l.trim()));
   if (!n.foreign) lines[k] = lines[k] + ' (copy)'; else lines.unshift('# ' + info(n).title + ' (copy)', '');
-  newNote(lines.join('\n'));
+  const c = newNote(lines.join('\n'));
+  if (n.lockKey) c.lockKey = n.lockKey;   // a copy of a locked note is locked with the same password
 }
 function printNote() {
   const n = curNote(); if (!n) return;
@@ -1391,7 +1546,7 @@ async function buildBackup() {
     let name = dir + base + '.md';
     for (let i = 2; used.has(name.toLowerCase()); i++) name = dir + base + ' ' + i + '.md';
     used.add(name.toLowerCase());
-    entries.push({ name, data: serializeNote({ ...n, foreign: false, id: n.foreign ? uid() : n.id }) });
+    entries.push({ name, data: serializeNote({ ...(await storedCopy(n)), foreign: false, id: n.foreign ? uid() : n.id }) });
   }
   for (const f of await queue(() => ST.store.files())) entries.push({ name: f.path, data: new Uint8Array(await f.blob.arrayBuffer()) });
   return makeZip(entries);
@@ -1611,7 +1766,7 @@ async function switchToFolder(dir) {
         if (!n.body.trim()) continue;
         total++;
         if (there.has(n.id)) { copied++; continue; }
-        await fs.save({ ...n, foreign: false, file: null }); copied++;
+        await fs.save({ ...(await storedCopy(n)), foreign: false, file: null }); copied++;
       }
     }
   } catch (e) { toast('Could not use that folder: ' + e.message); return false; }
@@ -1629,7 +1784,7 @@ async function switchToBrowser(copy = true) {
   if (copy && ST.store && ST.store.kind === 'folder') {
     try {
       for (const f of await ST.store.files()) await to.putAt(f.path, f.blob);
-      for (const n of ST.notes.values()) if (n.body.trim()) await to.save({ ...n, foreign: false });
+      for (const n of ST.notes.values()) if (n.body.trim()) await to.save({ ...(await storedCopy(n)), foreign: false });
     } catch (e) { toast('Could not copy the notes: ' + e.message); return false; }
   }
   pref.set('storage', 'browser');
@@ -1656,7 +1811,7 @@ async function syncFolder() {
     for (const { p, n } of changed) {
       const t = n || gone.find(g => g.id === p.id);   // n is missing when the file was renamed in another app
       if (t && ST.dirty.has(t.id)) continue;
-      if (t) { goneIds.delete(t.id); const { id } = t; Object.assign(t, p, { id }); }
+      if (t) { goneIds.delete(t.id); const { id } = t; Object.assign(t, p, { id, lockKey: null }); }
       else { if (ST.notes.has(p.id)) p.id = uid(); ST.notes.set(p.id, p); }
       touched = true;
     }
@@ -1703,6 +1858,7 @@ function renderSettings() {
   for (const b of $$('#stTheme button')) b.classList.toggle('on', b.dataset.v === th);
   for (const b of $$('#stSize button')) b.classList.toggle('on', b.dataset.v === sz);
   $('#stSpell').checked = pref.get('spell', true);
+  $('#stNotify').checked = pref.get('notify', false) && 'Notification' in window && Notification.permission === 'granted';
   $('#stMono').checked = pref.get('mono', false);
   $('#stVer').textContent = 'Local Notes ' + VERSION + ' · MIT licence';
 }
@@ -1744,7 +1900,7 @@ Ctrl+K searches, Alt+N starts a new note, Alt+T opens To-dos.
 
 /* ---------- events ---------- */
 src.addEventListener('input', () => {
-  const n = curNote(); if (!n || n.trashed) return;
+  const n = curNote(); if (!n || n.trashed || isSealed(n)) return;
   n.body = src.value; n.updated = Date.now();
   markDirty(n); listSoon(); renderFoot();
   if (ST.mode === 'split') { clearTimeout(prevT); prevT = setTimeout(renderPreview, 120); }
@@ -1801,15 +1957,28 @@ $('#fmt').addEventListener('click', e => { const b = e.target.closest('button');
 $('#pinBtn').onclick = togglePin;
 $('#moreBtn').onclick = e => {
   const m = $('#moreMenu'), r = e.currentTarget.getBoundingClientRect(), pr = $('#ed').getBoundingClientRect();
+  const n = curNote(), sealed = !!n && isSealed(n);
+  $('#mLock').hidden = !n || isLocked(n); $('#mRelock').hidden = !n || !n.lockKey; $('#mUnlock').hidden = !n || !n.lockKey;
+  for (const k of ['md', 'print', 'dup']) m.querySelector(`[data-m=${k}]`).hidden = sealed;
   m.hidden = !m.hidden; m.style.top = (r.bottom - pr.top + 4) + 'px'; m.style.right = (pr.right - r.right) + 'px';
   e.stopPropagation();
 };
 $('#moreMenu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   hideMenu();
-  ({ md: downloadMd, print: printNote, dup: duplicate, trash: () => curNote() && trashNote(curNote()) })[b.dataset.m]();
+  ({ md: downloadMd, print: printNote, dup: duplicate, trash: () => curNote() && trashNote(curNote()),
+     lock: () => lockNote(curNote()), relock: () => relock(curNote()), unlockForGood: () => removeLock(curNote()) })[b.dataset.m]();
 });
 document.addEventListener('click', e => { if (!e.target.closest('#moreMenu')) hideMenu(); });
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const n = curNote(); if (!n || !isSealed(n)) return;
+  $('#lockGo').disabled = true;
+  const ok = await unlockNote(n, $('#lockIn').value).catch(() => false);
+  $('#lockGo').disabled = false; $('#lockIn').value = '';
+  if (!ok) { $('#lockBad').hidden = false; $('#lockIn').focus(); return; }
+  renderEditor(); listSoon(); if (ST.mode !== 'read') src.focus();
+});
 $('#restoreBtn').onclick = () => curNote() && restoreNote(curNote());
 $('#purgeBtn').onclick = () => curNote() && deleteForever([curNote()]);
 $('#emptyTrash').onclick = () => deleteForever([...ST.notes.values()].filter(n => n.trashed));
@@ -1842,6 +2011,16 @@ $('#themeBtn').onclick = () => setTheme(document.body.classList.contains('dark')
 $('#stTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.v); });
 $('#stSize').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pref.set('size', +b.dataset.v); applyLook(); renderSettings(); } });
 $('#stSpell').onchange = e => { pref.set('spell', e.target.checked); applyLook(); };
+$('#stNotify').onchange = async e => {
+  let on = e.target.checked;
+  if (on) {
+    let perm = 'denied';
+    try { perm = 'Notification' in window ? await Notification.requestPermission() : 'denied'; } catch {}
+    on = perm === 'granted';
+    if (!on) toast('This browser did not allow notifications here. Reminders still show inside Local Notes.');
+  }
+  pref.set('notify', on); e.target.checked = on;
+};
 $('#stMono').onchange = e => { pref.set('mono', e.target.checked); applyLook(); };
 $('#stFolder').onclick = () => chooseFolder();
 $('#stBrowser').onclick = async () => {
@@ -1902,7 +2081,7 @@ async function boot() {
       for (const id of data.ids) {
         if (ST.dirty.has(id)) continue;
         const rec = await ST.store.get(id);
-        if (rec) { const n = ST.notes.get(id); if (n) Object.assign(n, rec); else ST.notes.set(id, { extra: [], foreign: false, ...rec, saved: true }); }
+        if (rec) { const n = ST.notes.get(id); if (n) Object.assign(n, rec, { lockKey: null }); else ST.notes.set(id, { extra: [], foreign: false, ...rec, saved: true }); }
       }
       renderNav(); if (ST.view === 'todos') renderTodos(); else { renderList(); renderEditor(); }
     };
@@ -2116,6 +2295,58 @@ async function selftest() {
       ok('folder storage: not available in this browser, skipped (' + e.message + ')', true);
     }
 
+    // Locked notes: sealed in storage, in folder files and in backups; only the right password opens them.
+    {
+      const until = async (f, ms = 8000) => { const end = Date.now() + ms; while (!f() && Date.now() < end) await new Promise(r => setTimeout(r, 30)); return f(); };
+      const n = newNote('# Bank details\nPIN 4321 #secretstuff\n- [ ] renew card');
+      await flush();
+      await lockNote(n, 'correct horse');
+      const s1 = await ST.store.get(n.id);
+      ok('lock: stored sealed, title still visible, the rest gone', LOCK_RE.test(s1.body) && s1.body.startsWith('# Bank details') && !/4321|renew|secretstuff/.test(s1.body));
+      ok('lock: folder files are sealed too', !/4321/.test(serializeNote(await storedCopy(n))) && LOCK_RE.test(serializeNote(n)));
+      ok('lock: lock screen, nothing searchable inside', isSealed(n) && !$('#lockPane').hidden && $('#edBody').hidden && !info(n).norm.includes('4321') && !info(n).tasks.length && !info(n).tags.includes('secretstuff'));
+      ok('lock: a wrong password is refused', !(await unlockNote(n, 'wrong horse')) && isSealed(n));
+      $('#lockIn').value = 'correct horse'; $('#lockForm').requestSubmit();
+      ok('lock: the right password opens it', await until(() => !isSealed(n)) && n.body.includes('PIN 4321') && !$('#edBody').hidden && $('#lockPane').hidden);
+      type(src.value + '\nNew line here');
+      await flush();
+      const s2 = await ST.store.get(n.id), o2 = await openSealed(s2.body, 'correct horse');
+      ok('lock: changes are saved sealed', LOCK_RE.test(s2.body) && !s2.body.includes('New line here') && o2 && o2.body.includes('New line here'));
+      ok('lock: to-dos of an unlocked note show, only in this window', allTasks().some(x => x.text === 'renew card'));
+      const zt = new TextDecoder().decode(new Uint8Array(await (await buildBackup()).arrayBuffer()));
+      ok('lock: backups keep it sealed', !zt.includes('4321') && zt.includes('local-notes-locked v1'));
+      await relock(n);
+      ok('lock: Lock now', isSealed(n) && !n.body.includes('4321') && !allTasks().some(x => x.text === 'renew card'));
+      const imported = parseNoteFile(serializeNote(n), 'Bank details.md', Date.now());
+      ok('lock: a sealed file opens with its password after import', !!(await openSealed(imported.body, 'correct horse')));
+      await unlockNote(n, 'correct horse'); openNote(n.id);
+      setTimeout(() => $('#askYes').click(), 60); await removeLock(n);
+      const s3 = await ST.store.get(n.id);
+      ok('lock: removing the password stores plain text again', !n.lockKey && !LOCK_RE.test(s3.body) && s3.body.includes('PIN 4321'));
+      await deleteForever([n], false);
+    }
+
+    // Reminders: to-dos with a time.
+    {
+      const nowD = new Date(2026, 11, 29, 10, 0), tdy = new Date(2026, 11, 29);
+      const q1 = parseQuick('Call mom tomorrow at 2:30pm', tdy), q2 = parseQuick('Standup 9am every weekday', tdy), q3 = parseQuick('Pay rent 2026-12-31 15:45', tdy);
+      ok('reminders: quick add reads times', q1.text === 'Call mom' && q1.due === '2026-12-30' && q1.time === '14:30' && q2.time === '09:00' && q2.every === 'weekday' && q3.due === '2026-12-31' && q3.time === '15:45' && q3.text === 'Pay rent',
+         JSON.stringify([q1, q2, q3]));
+      ok('reminders: a plain number is not a time', parseQuick('Buy 12 eggs', tdy).time === null && parseQuick('Buy 12 eggs', tdy).text === 'Buy 12 eggs');
+      const n = newNote(`# Reminder test\n- [ ] Take medicine due:${T} 0:01\n- [ ] Water plants due:${T} 9:30 every:day\n- [ ] Later thing due:2099-01-01 08:00`);
+      await flush();
+      const ts = allTasks().filter(x => x.note === n);
+      ok('reminders: times are read from notes', ts.length === 3 && ts[0].time === '00:01' && ts[1].time === '09:30' && ts[0].label === 'Take medicine' && ts[1].label === 'Water plants');
+      const r = toggleTask(n, 2);
+      ok('reminders: a repeating to-do keeps its time', r && r.next && n.body.includes(`Water plants due:${r.next} 09:30 every:day`), n.body);
+      pref.set('reminded', {});
+      const fired = remindCheck(new Date(today().getTime() + 5 * 60000));
+      ok('reminders: a to-do whose time has come pops up once', fired.length === 1 && fired[0].label === 'Take medicine' && $('#toast').textContent.includes('Take medicine') && remindCheck(new Date(today().getTime() + 6 * 60000)).length === 0);
+      const d = document.createElement('div'); d.innerHTML = renderMd('- [ ] x due:2099-01-01 08:00');
+      ok('reminders: the date chip shows the time', /2099/.test(d.querySelector('.chip.due').title) && /8/.test(d.querySelector('.chip.due').textContent));
+      await deleteForever([n], false);
+    }
+
     setTheme('dark'); const dk = document.body.classList.contains('dark') && getComputedStyle(document.body).backgroundColor === 'rgb(15, 18, 22)';
     setTheme('light');
     ok('dark mode', dk && !document.body.classList.contains('dark'));
@@ -2127,7 +2358,7 @@ async function selftest() {
   pre.textContent = (pass === log.length ? 'SELFTEST PASS ' : 'SELFTEST FAIL ') + pass + '/' + log.length + ` (${Math.round(performance.now() - t0)} ms)\n` + log.join('\n');
 }
 
-if (SELFTEST) selftest(); else boot().catch(e => { console.error(e); toast('Local Notes could not start: ' + e.message); });
+if (SELFTEST) selftest(); else boot().then(startReminders).catch(e => { console.error(e); toast('Local Notes could not start: ' + e.message); });
 </script>
 </body>
 </html>

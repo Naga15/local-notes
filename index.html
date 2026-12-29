@@ -380,8 +380,8 @@
   <div class="row">Text size <div class="seg" id="stSize"><button type="button" data-v="14">Small</button><button type="button" data-v="15">Medium</button><button type="button" data-v="17">Large</button><button type="button" data-v="19">Larger</button></div></div>
   <div class="row"><label><input type="checkbox" id="stSpell"> Check spelling</label><label style="margin-left:14px"><input type="checkbox" id="stMono"> Typewriter font while writing</label></div>
   <h3>Privacy</h3>
-  <p class="note">Your notes never leave this computer. This page blocks every internet connection, and there are no accounts, no tracking and no ads.</p>
-  <div class="foot"><span class="ver" id="stVer"></span><button value="close" class="primary">Done</button></div>
+  <p class="note">Your notes never leave this computer. This page blocks every internet connection, and there are no accounts, no tracking and no ads. Local Notes never checks for updates by itself: <b>Check for updates</b> below opens the download page in your browser.</p>
+  <div class="foot"><span class="ver"><span id="stVer"></span> · <a id="stUpd" style="white-space:nowrap" href="https://github.com/Naga15/local-notes/releases/latest" target="_blank" rel="noopener">Check for updates</a></span><button value="close" class="primary">Done</button></div>
 </form></dialog>
 
 <dialog id="askDlg"><form method="dialog">
@@ -397,7 +397,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const SELFTEST = new URLSearchParams(location.search).has('selftest');
 const DB_NAME = SELFTEST ? 'local-notes-selftest' : 'local-notes';
@@ -1704,7 +1704,7 @@ function renderSettings() {
   for (const b of $$('#stSize button')) b.classList.toggle('on', b.dataset.v === sz);
   $('#stSpell').checked = pref.get('spell', true);
   $('#stMono').checked = pref.get('mono', false);
-  $('#stVer').textContent = 'Local Notes ' + VERSION + ' · MIT licence · github.com/Naga15/local-notes';
+  $('#stVer').textContent = 'Local Notes ' + VERSION + ' · MIT licence';
 }
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function applyLook() {

@@ -1,5 +1,9 @@
 Free notes and to-dos that stay on your own computer. Nothing is uploaded: the app blocks every internet connection.
 
+**New in 1.0.2**: Settings shows the version and a **Check for updates** link that opens this page. Local Notes still never connects to anything by itself.
+
+**Mac without the warning**: paste `curl -fsSL https://naga15.github.io/local-apps/install-mac.sh | bash` into Terminal to install all seven Local Apps, checked against their SHA-256 checksums. Or use the app in your browser at https://naga15.github.io/local-apps/notes/.
+
 **New in 1.0.1**: the save status now reads "Saved automatically", matching AutoSave in Local Docs, Sheets and Slides. Notes have always saved themselves as you type.
 
 - **Notes** in plain Markdown, with headings, lists, tables, pictures, tags (`#ideas`) and links between notes (`[[Trip plan]]`).

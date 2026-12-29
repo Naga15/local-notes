@@ -2,6 +2,11 @@
 
 Free notes and to-dos that stay on your own computer.
 
+**Try it in your browser, nothing to install:** [Local Notes](https://naga15.github.io/local-apps/notes/). It loads once and then works offline; files still stay on your computer.  
+It is also part of **[Local Apps](https://naga15.github.io/local-apps/)**, seven free offline apps in one download.
+
+![Local Notes with a note shown side by side as Markdown and as the finished page](screenshots/notes.png)
+
 - **Free to use**, with no account, no subscription and no ads.
 - **Your notes never leave your computer.** There is no server. The app blocks every internet connection, so it cannot send anything anywhere, even by mistake.
 - **Your notes are plain files**, if you want them to be. Keep them as Markdown (.md) files in a folder you choose, and open them in any text editor, Obsidian included.
